@@ -5,6 +5,7 @@ import {
   addFootprintSeries,
   addHeatmapSeries,
   addMarketProfile,
+  addMarketStructure,
   addVolumeProfile,
   aggregateFootprint,
   cumulativeVolumeDelta,
@@ -20,6 +21,7 @@ const VIEWS = {
   tpo: 'Market profile (TPO)',
   footprint: 'Footprint + delta + CVD',
   heatmap: 'Liquidity heatmap',
+  structure: 'Market structure',
 } as const;
 type ViewId = keyof typeof VIEWS;
 
@@ -78,6 +80,16 @@ function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>):
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: data.footprint.length - 12, to: data.footprint.length });
+      return () => cleanups.forEach((c) => c());
+    }
+    case 'structure': {
+      // BOS / CHoCH, order blocks, fair value gaps and equal highs / lows, from the candles alone.
+      const s = candles();
+      const ms = addMarketStructure(chart, s, { swingLength: 5, fvgMinSize: 1 });
+      cleanups.push(() => ms.remove());
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: data.bars.length - 250, to: data.bars.length + 5 });
       return () => cleanups.forEach((c) => c());
     }
     case 'heatmap': {

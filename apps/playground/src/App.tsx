@@ -129,7 +129,7 @@ const examples: Example[] = [
     id: 'order-flow',
     title: 'Profiles & order flow',
     description:
-      'Volume profiles (visible, session, fixed range), market profile (TPO), footprint with delta and CVD from trades, and a liquidity heatmap from order books.',
+      'Volume profiles (visible, session, fixed range), market profile (TPO), footprint with delta and CVD from trades, a liquidity heatmap from order books, and market structure (BOS/CHoCH, order blocks, fair value gaps, equal highs/lows).',
     component: OrderFlowExample,
   },
   {

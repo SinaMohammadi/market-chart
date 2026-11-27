@@ -113,8 +113,8 @@ interval }))` from `@market-chart/charts`). Without it, `method: 'auto'` (defaul
 
 ### Not yet available
 
-- **Market structure, order blocks, fair value gaps and liquidity zones:** need zone and marker rendering on top of
-  the drawing layer. Not started.
+- **Market structure, order blocks, fair value gaps and liquidity zones** are in `@market-chart/charts`
+  (`addMarketStructure`), since they draw zones rather than plot series.
 - **Running calculations in a worker:** `computeIndicator` is worker-safe, so you can call it from your own worker.
   A ready-made worker transport was evaluated and not adopted, because incremental updates are already O(1) per
   tick; see [PERFORMANCE.md](../../docs/PERFORMANCE.md).

@@ -5,9 +5,12 @@ import type { ChartApi } from '@market-chart/core';
 import {
   generateBars,
   generateOrderBooks,
+  clearDrawnTexts,
+  drawnTexts,
   generateTrades,
   installCanvasMock,
 } from '@market-chart/testing';
+import { addMarketStructure } from './market-structure-layer.js';
 import { aggregateFootprint } from './orderflow.js';
 import { addMarketProfile, addVolumeProfile } from './profile-layers.js';
 import {
@@ -115,6 +118,41 @@ describe('custom chart types on a real chart', () => {
     tpo.remove();
     expect(chart.hasPlugin('market-chart/volume-profile/1')).toBe(false);
     expect(() => addVolumeProfile(chart, candles, { mode: 'fixed' })).toThrow(/from and to/);
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('market structure layer', () => {
+  it('draws breaks and liquidity labels, follows data changes and options, and removes itself', () => {
+    const candles = chart.addSeries('candlestick');
+    candles.setData(bars);
+    const layer = addMarketStructure(chart, candles, {
+      swingLength: 3,
+      labels: { bos: 'شکست', choch: 'CHoCH\u202e' },
+    });
+    chart.timeScale().fitContent();
+    const ctx = chart.element().querySelector('canvas')!.getContext('2d')!;
+    clearDrawnTexts(ctx);
+    chart.render();
+    const result = layer.result();
+    expect(result.breaks.length).toBeGreaterThan(3);
+    const texts = drawnTexts(ctx).map((t) => t.text);
+    // Translated labels, with the bidi override removed (application text is drawn as plain text).
+    expect(texts).toContain('شکست');
+    expect(texts).toContain('CHoCH');
+    expect(texts.some((t) => t.includes('\u202e'))).toBe(false);
+    // New data: recomputed.
+    candles.update({ ...bars[bars.length - 1]!, time: bars[bars.length - 1]!.time + 5 * MINUTE });
+    expect(layer.result()).not.toBe(result);
+    // Options: invalid ones are rejected at the call; a shorter lookback analyses fewer bars.
+    expect(() => layer.update({ swingLength: 0 })).toThrow(/swingLength/);
+    layer.update({ lookback: 100, breaks: false });
+    expect(layer.result().swings.every((s) => s.time >= bars[bars.length - 100]!.time)).toBe(true);
+    clearDrawnTexts(ctx);
+    chart.render();
+    expect(drawnTexts(ctx).some((t) => t.text === 'شکست')).toBe(false);
+    layer.remove();
+    chart.render();
     expect(errors).toEqual([]);
   });
 });

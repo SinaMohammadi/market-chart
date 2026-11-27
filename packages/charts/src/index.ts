@@ -71,3 +71,18 @@ export {
   volumeDeltaFromTrades,
 } from './orderflow.js';
 export type { FootprintOptions, VolumeDeltaFromTrades } from './orderflow.js';
+export { computeMarketStructure } from './market-structure.js';
+export type {
+  LiquidityLevel,
+  MarketStructure,
+  MarketStructureOptions,
+  StructureBreak,
+  StructureDirection,
+  StructureZone,
+  SwingPoint,
+} from './market-structure.js';
+export { addMarketStructure } from './market-structure-layer.js';
+export type {
+  MarketStructureHandle,
+  MarketStructureLayerOptions,
+} from './market-structure-layer.js';

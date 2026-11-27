@@ -62,6 +62,27 @@ socket.on('trade', (t) => {
 });
 ```
 
+## Market structure
+
+```ts
+const structure = addMarketStructure(chart, candles, { swingLength: 5 });
+structure.update({ fairValueGaps: false, labels: { bos: 'شکست', choch: 'تغییر' } });
+const { breaks, orderBlocks, fairValueGaps, liquidity } = computeMarketStructure(bars); // without a chart
+```
+
+From the candles alone, in one pass and without looking ahead (what is shown at a bar was known at that bar):
+
+- **BOS / CHoCH:** a close beyond the last unbroken swing (`swingLength` bars on each side); a change of
+  character when it goes against the trend set by the previous break.
+- **Order blocks:** the last opposite candle before a break, until a close goes through it.
+- **Fair value gaps:** three-bar gaps (`fvgMinSize`), until filled.
+- **Liquidity:** equal highs or lows (within `liquidityTolerance`), until swept.
+
+The layer shows the latest `maxZones` (5) active zones and levels of each kind, closed ones with
+`showClosed`, and analyses the latest `lookback` (2000) bars. Label texts are options, so they can be
+translated. These rules are one common reading of these concepts; the pure function returns everything, so
+an application can draw its own variant.
+
 ## Custom chart types
 
 Every renderer here is an ordinary `CustomSeriesView` from `@market-chart/core`:
