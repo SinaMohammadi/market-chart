@@ -11,6 +11,7 @@ export type {
   HistogramColorMode,
   IndicatorCalculator,
   IndicatorContext,
+  VolumeDeltaSource,
   IndicatorCategory,
   IndicatorDefinition,
   InputSchema,

@@ -323,10 +323,10 @@ describe('parameters and registry', () => {
     expect(() => resolveParams(rsi, { length: 1e9 })).toThrow(/<= 5000/);
   });
 
-  it('ships 44 valid built-ins with unique types', () => {
+  it('ships 45 valid built-ins with unique types', () => {
     const registry = createDefaultRegistry();
-    expect(registry.list()).toHaveLength(44);
-    expect(new Set(builtInIndicators.map((d) => d.type)).size).toBe(44);
+    expect(registry.list()).toHaveLength(45);
+    expect(new Set(builtInIndicators.map((d) => d.type)).size).toBe(45);
     expect(registry.list('momentum').length).toBeGreaterThan(5);
   });
 

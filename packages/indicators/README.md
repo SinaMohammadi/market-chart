@@ -2,7 +2,7 @@
 
 An incremental technical-indicator engine for `@market-chart/core`, plus helpers that plot indicators on a chart.
 
-- **44 built-in indicators** across trend, momentum, volatility, volume and advanced levels.
+- **45 built-in indicators** across trend, momentum, volatility, volume and advanced levels.
 - **Incremental.** A new bar costs one calculator step. Realtime ticks restore a snapshot of the state from before
   the last bar and re-run one step, so values never drift however often the last bar changes.
 - **Chart-free core.** `computeIndicator(definition, bars, params)` is a pure function. It has no DOM dependency, so
@@ -91,7 +91,7 @@ realtime updates of the last bar.
 | Trend      | SMA, EMA, WMA, VWMA, DEMA, TEMA, HMA, MA Ribbon, Supertrend, Parabolic SAR, ADX (+DI/−DI), Aroon, Ichimoku Cloud                                                |
 | Momentum   | RSI, MACD, Stochastic, Stochastic RSI, CCI, ROC, Momentum, Williams %R, Awesome Oscillator, Ultimate Oscillator, TRIX                                           |
 | Volatility | Bollinger Bands, ATR, Keltner Channels, Donchian Channels, Standard Deviation, Historical Volatility, Chaikin Volatility                                        |
-| Volume     | Volume (+MA), OBV, VWAP (day/week/month, bands), Anchored VWAP, MFI, CMF, Accumulation/Distribution, Volume Oscillator                                          |
+| Volume     | Volume (+MA), OBV, Cumulative Volume Delta, VWAP (day/week/month, bands), Anchored VWAP, MFI, CMF, Accumulation/Distribution, Volume Oscillator                 |
 | Advanced   | Pivot Points (traditional, Fibonacci, Woodie, Camarilla), CPR, Fibonacci retracement levels (rolling), Support/Resistance (pivot-based), Premium/Discount zones |
 
 ### Conventions and known differences
@@ -100,15 +100,19 @@ realtime updates of the last bar.
   RSI, ATR and ADX use Wilder smoothing (RMA).
 - Standard deviation is the population form (Pine `ta.stdev` with `biased = true`).
 - Stochastic and Stochastic RSI return 50 when the high–low range is zero (Pine returns `na`).
-- VWAP, pivot points and CPR use **UTC** day, week (Monday) and month boundaries. Exchange session times are planned.
+- VWAP, pivot points, CPR and CVD use **UTC** day, week (Monday) and month boundaries, or the trading days of
+  a session set with `indicators.setSession`.
+- **CVD** is exact when the manager has trade data (`indicators.setVolumeDelta(volumeDeltaFromTrades(trades, {
+interval }))` from `@market-chart/charts`). Without it, `method: 'auto'` (default) **estimates** each bar's
+  delta from where the close sits in the bar's range (volume × ((close − low) − (high − close)) / (high − low)),
+  and `'direction'` uses the whole volume with the sign of close − open. `method: 'trades'` shows only bars with
+  trade data. Live trades: add them to the source before updating the forming bar.
 - Ichimoku leading spans are plotted `displacement − 1` bars ahead, using times extrapolated from the last bar
   interval; they are rebuilt whenever a new bar arrives.
 - Pivot levels are drawn as step lines, so a vertical segment joins consecutive periods.
 
 ### Not yet available
 
-- **CVD (cumulative volume delta):** needs per-trade buy/sell volume. It is planned together with the order-flow
-  data model, rather than approximated from candles.
 - **Market structure, order blocks, fair value gaps and liquidity zones:** need zone and marker rendering on top of
   the drawing layer. Not started.
 - **Running calculations in a worker:** `computeIndicator` is worker-safe, so you can call it from your own worker.

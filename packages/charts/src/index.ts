@@ -63,5 +63,11 @@ export type {
   ProfileHandle,
   VolumeProfileLayerOptions,
 } from './profile-layers.js';
-export { aggregateFootprint, cumulativeVolumeDelta, deltaHistogram } from './orderflow.js';
-export type { FootprintOptions } from './orderflow.js';
+export {
+  aggregateFootprint,
+  cumulativeVolumeDelta,
+  deltaHistogram,
+  volumeDeltaFromFootprint,
+  volumeDeltaFromTrades,
+} from './orderflow.js';
+export type { FootprintOptions, VolumeDeltaFromTrades } from './orderflow.js';

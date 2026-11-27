@@ -240,6 +240,7 @@ export const ar: Record<TranslationKey, Message> = {
   'indicatorName.donchian': 'قنوات دونشيان',
   'indicatorName.volume': 'الحجم',
   'indicatorName.obv': 'حجم الرصيد',
+  'indicatorName.cvd': 'دلتا الحجم التراكمي',
   'indicatorName.vwap': 'متوسط السعر المرجح بالحجم',
   'indicatorName.mfi': 'مؤشر تدفق الأموال',
   'indicatorName.pivots': 'نقاط الارتكاز',

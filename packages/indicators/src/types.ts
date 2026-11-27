@@ -122,8 +122,19 @@ export interface IndicatorCalculator {
  * the chosen time zone) for session-based indicators such as VWAP and pivots; null means UTC days.
  * Read it in the step function's closure, never store it in calculator state (state is deep-copied).
  */
+/**
+ * Buy and sell volume per bar, from trades (aggressive buyers and sellers), for volume-delta indicators such as
+ * CVD. `@market-chart/charts` builds one from trades (`volumeDeltaFromTrades`) or footprint bars.
+ */
+export interface VolumeDeltaSource {
+  /** Buy and sell volume of the bar that opens at `time`, or null when there is no trade data for it. */
+  at(time: number): { readonly buy: number; readonly sell: number } | null;
+}
+
 export interface IndicatorContext {
   readonly session: TradingSession | null;
+  /** Per-bar buy/sell volume from trades (see `IndicatorManager.setVolumeDelta`); null or absent: none. */
+  readonly volumeDelta?: VolumeDeltaSource | null;
 }
 
 export interface IndicatorDefinition<S extends InputSchema = InputSchema> {

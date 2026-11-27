@@ -1,7 +1,7 @@
 # market-chart
 
 An open-source financial charting library for the web, written in TypeScript with first-class React support:
-candlestick and other series, multiple panes and scales, 44 indicators, 35 drawing tools, advanced chart types,
+candlestick and other series, multiple panes and scales, 45 indicators, 35 drawing tools, advanced chart types,
 multi-chart layouts, datafeeds and persistence, plus an optional chart interface (context menus, header, sidebar,
 settings) in English, Persian and Arabic with full right-to-left support.
 

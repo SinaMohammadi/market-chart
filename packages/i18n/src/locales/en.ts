@@ -237,6 +237,7 @@ export const en = {
   'indicatorName.donchian': 'Donchian Channels',
   'indicatorName.volume': 'Volume',
   'indicatorName.obv': 'On Balance Volume',
+  'indicatorName.cvd': 'Cumulative Volume Delta',
   'indicatorName.vwap': 'Volume Weighted Average Price',
   'indicatorName.mfi': 'Money Flow Index',
   'indicatorName.pivots': 'Pivot Points',

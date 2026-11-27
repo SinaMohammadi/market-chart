@@ -189,6 +189,31 @@ describe('IndicatorManager', () => {
     expect(Number.isFinite(vwapHandle.result().values[0]![bars.length - 1]!)).toBe(true);
   });
 
+  it('uses trade data for CVD and follows live trades on the forming bar', () => {
+    const manager = new IndicatorManager(chart);
+    const handle = manager.add('cvd', candles, { params: { anchor: 'none', method: 'trades' } });
+    const last = bars[bars.length - 1]!;
+    const lastCvd = () => handle.result().values[0]![bars.length - 1]!;
+    // Without trade data, `trades` has no values.
+    expect(Number.isNaN(lastCvd())).toBe(true);
+    // Trade data for the last bar only (a live source the application fills).
+    const sums = new Map<number, { buy: number; sell: number }>([
+      [last.time, { buy: 30, sell: 10 }],
+    ]);
+    const changed = vi.fn();
+    manager.on('changed', changed);
+    manager.setVolumeDelta({ at: (time) => sums.get(time) ?? null });
+    expect(changed).toHaveBeenCalledOnce();
+    expect(lastCvd()).toBe(20);
+    // A trade arrives, then the forming bar is updated: CVD follows without a full recompute.
+    sums.get(last.time)!.buy += 15;
+    candles.update({ ...last, close: last.close + 0.5 });
+    expect(lastCvd()).toBe(35);
+    expect(manager.volumeDelta()).not.toBeNull();
+    manager.setVolumeDelta(null);
+    expect(Number.isNaN(lastCvd())).toBe(true);
+  });
+
   it('saves and restores the pane an indicator was moved to', () => {
     const manager = new IndicatorManager(chart);
     const ema = manager.add('ema', candles, { id: 'ema' });

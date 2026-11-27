@@ -49,7 +49,18 @@ chart
   .setData(cumulativeVolumeDelta(trades, { interval: 60_000 }));
 ```
 
-CVD candles are computed trade by trade, so their intrabar highs and lows are exact.
+CVD candles are computed trade by trade, so their intrabar highs and lows are exact. For CVD as a regular
+indicator (any chart, from the indicator list), give the indicator manager the trades:
+
+```ts
+const delta = volumeDeltaFromTrades(trades, { interval: 60_000 }); // or volumeDeltaFromFootprint(footprint)
+indicators.setVolumeDelta(delta);
+indicators.add('cvd', candles);
+socket.on('trade', (t) => {
+  delta.push(t); // before the forming bar is updated
+  candles.update(nextBar(t));
+});
+```
 
 ## Custom chart types
 

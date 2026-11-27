@@ -35,7 +35,7 @@ packages/
   react/          @market-chart/react          <Chart>, <Series>, hooks, provider; "./ssr" static entry
   testing/        @market-chart/testing        deterministic synthetic datasets, test helpers
   charts/         @market-chart/charts         chart-type transforms, custom renderers, profiles, order flow
-  indicators/     @market-chart/indicators     indicator engine, 44 built-ins, chart manager; "./react" hooks
+  indicators/     @market-chart/indicators     indicator engine, 45 built-ins, chart manager; "./react" hooks
   drawing-tools/  @market-chart/drawing-tools  drawing manager, 35 tools, history, persistence; "./react" hooks
   plugins/        @market-chart/plugins        (planned) first-party plugins (watermark, legends, …)
   datafeed/       @market-chart/datafeed       Datafeed contract, static/REST/WS/SSE/synthetic adapters, CSV/JSON, chart binding; "./react"

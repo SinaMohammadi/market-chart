@@ -1,5 +1,5 @@
 import { calc, defineIndicator } from '../types.js';
-import type { Bar } from '../types.js';
+import type { Bar, VolumeDeltaSource } from '../types.js';
 import { price, volumeOf } from '../source.js';
 import { Ema, RollingSum, Sma } from '../primitives.js';
 import { colors, lengthInput, multiplierInput, periodKey, sourceInput } from './common.js';
@@ -61,6 +61,87 @@ export const obv = defineIndicator({
         return [s.total];
       },
     ),
+});
+
+type DeltaMethod = 'auto' | 'trades' | 'range' | 'direction';
+
+/**
+ * Buy minus sell volume of one bar: exact from trade data when available (`auto`, `trades`), otherwise
+ * estimated (`auto`, `range`: by where the close sits in the bar's range; `direction`: the whole volume
+ * with the sign of close − open). NaN for `trades` without data for the bar.
+ */
+function barDelta(bar: Bar, method: DeltaMethod, source: VolumeDeltaSource | null): number {
+  if (source && (method === 'auto' || method === 'trades')) {
+    let exact: { readonly buy: number; readonly sell: number } | null = null;
+    try {
+      exact = source.at(bar.time);
+    } catch {
+      exact = null;
+    }
+    if (exact && Number.isFinite(exact.buy) && Number.isFinite(exact.sell))
+      return exact.buy - exact.sell;
+  }
+  if (method === 'trades') return N;
+  const volume = volumeOf(bar);
+  if (method === 'direction') return volume * Math.sign(bar.close - bar.open);
+  const range = bar.high - bar.low;
+  return range > 0 ? (volume * (bar.close - bar.low - (bar.high - bar.close))) / range : 0;
+}
+
+export const cvd = defineIndicator({
+  type: 'cvd',
+  name: 'Cumulative Volume Delta',
+  shortName: 'CVD',
+  description:
+    'Buy minus sell volume, summed from the start of each trading day, week or month (or never reset). Exact with trade data (IndicatorManager.setVolumeDelta), otherwise estimated from each bar.',
+  category: 'volume',
+  placement: 'pane',
+  needsVolume: true,
+  priceFormat: { type: 'volume' },
+  inputs: {
+    anchor: {
+      type: 'enum',
+      default: 'day',
+      options: ['day', 'week', 'month', 'none'],
+      label: 'Reset every',
+    },
+    method: {
+      type: 'enum',
+      default: 'auto',
+      options: ['auto', 'trades', 'range', 'direction'],
+      label: 'Delta from',
+    },
+  },
+  outputs: [
+    { id: 'cvd', name: 'CVD', kind: 'line', color: colors.blue, lineWidth: 2 },
+    {
+      id: 'delta',
+      name: 'Delta',
+      kind: 'histogram',
+      color: 'rgba(38, 166, 154, 0.6)',
+      colorNegative: 'rgba(239, 83, 80, 0.6)',
+      colorMode: 'sign',
+    },
+  ],
+  levels: [{ value: 0, label: '0' }],
+  create: (p, context) => {
+    // Read from the closure: calculator state is deep-copied, these must not be part of it.
+    const session = context?.session ?? null;
+    const source = context?.volumeDelta ?? null;
+    return calc({ total: 0, period: N }, (s, bar) => {
+      if (p.anchor !== 'none') {
+        const key = periodKey(bar.time, p.anchor, session);
+        if (key !== s.period) {
+          s.period = key;
+          s.total = 0;
+        }
+      }
+      const delta = barDelta(bar, p.method as DeltaMethod, source);
+      if (!Number.isFinite(delta)) return [N, N];
+      s.total += delta;
+      return [s.total, delta];
+    });
+  },
 });
 
 /** Session/period VWAP state with standard-deviation bands. */
@@ -276,6 +357,7 @@ export const volumeOscillator = defineIndicator({
 export const volumeIndicators = [
   volume,
   obv,
+  cvd,
   vwap,
   anchoredVwap,
   mfi,

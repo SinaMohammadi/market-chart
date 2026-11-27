@@ -143,7 +143,7 @@ const examples: Example[] = [
     id: 'indicators',
     title: 'Indicators',
     description:
-      '44 built-in indicators from @market-chart/indicators. Add, configure (form generated from each input schema), hide and remove them; start the simulated feed to see incremental updates; save and restore the configuration as JSON.',
+      '45 built-in indicators from @market-chart/indicators. Add, configure (form generated from each input schema), hide and remove them; start the simulated feed to see incremental updates; save and restore the configuration as JSON.',
     component: IndicatorsExample,
   },
   {

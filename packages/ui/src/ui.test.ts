@@ -479,7 +479,7 @@ describe('utilities', () => {
       i18n.setLocale('en');
     }
     expect(missing).toEqual([]);
-    expect(builtInIndicators.length).toBe(44);
+    expect(builtInIndicators.length).toBe(45);
   });
 
   it('labels timeframes in the current language', () => {

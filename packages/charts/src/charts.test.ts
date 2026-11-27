@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createTradingSession } from '@market-chart/core';
 import type { OhlcBar } from '@market-chart/core';
 import { generateBars, generateOrderBooks, generateTrades } from '@market-chart/testing';
-import { aggregateFootprint, cumulativeVolumeDelta, deltaHistogram } from './orderflow.js';
+import {
+  aggregateFootprint,
+  cumulativeVolumeDelta,
+  deltaHistogram,
+  volumeDeltaFromFootprint,
+  volumeDeltaFromTrades,
+} from './orderflow.js';
 import { computeMarketProfile, computeVolumeProfile, sessions, valueArea } from './profiles.js';
 import { heatColor, heatmapEnvelope, kagiEnvelope, pointFigureEnvelope } from './renderers.js';
 import {
@@ -272,5 +278,52 @@ describe('profiles by trading session', () => {
       '2024-01-09T14:30:00.000Z',
     ]);
     expect(profiles[0]!.periods).toBe(13);
+  });
+});
+
+describe('volume delta sources for indicators', () => {
+  const bars = generateBars({ count: 30, interval: 60_000, seed: 9, startPrice: 100 });
+  const trades = generateTrades(bars, { interval: 60_000, tradesPerBar: 25, seed: 4 });
+
+  it('sums buy and sell volume per bar, matching the trade-by-trade CVD', () => {
+    const source = volumeDeltaFromTrades(trades, { interval: 60_000 });
+    const exact = cumulativeVolumeDelta(trades, { interval: 60_000 });
+    let total = 0;
+    for (const b of exact) {
+      const v = source.at(b.time)!;
+      total += v.buy - v.sell;
+      expect(total).toBeCloseTo(b.close, 9);
+    }
+    expect(source.size).toBe(exact.length);
+    expect(source.at(bars[0]!.time - 60_000)).toBeNull();
+  });
+
+  it('takes live and older trades, and ignores malformed ones', () => {
+    const t = bars[3]!.time;
+    const source = volumeDeltaFromTrades([], { interval: 60_000 });
+    source.push({ time: t + 5_000, price: 100, size: 2, side: 'buy' });
+    source.add([
+      { time: t + 1_000, price: 100, size: 1, side: 'sell' },
+      { time: Number.NaN, price: 100, size: 9, side: 'buy' },
+      { time: t + 2_000, price: 100, size: -3, side: 'buy' },
+      { time: t + 3_000, price: 100, size: 4, side: 'other' as 'buy' },
+    ]);
+    expect(source.at(t)).toEqual({ buy: 2, sell: 1 });
+    // Bars on another grid (e.g. aligned to a session open) map trade times themselves.
+    const shifted = volumeDeltaFromTrades([{ time: t + 1_000, price: 1, size: 1, side: 'buy' }], {
+      interval: 60_000,
+      barTime: (time) => time - (time % 60_000) + 30_000,
+    });
+    expect(shifted.at(t + 30_000)).toEqual({ buy: 1, sell: 0 });
+  });
+
+  it('reads buy and sell volume from footprint bars', () => {
+    const footprint = aggregateFootprint(trades, { interval: 60_000, tickSize: 0.01 });
+    const source = volumeDeltaFromFootprint(footprint);
+    const fromTrades = volumeDeltaFromTrades(trades, { interval: 60_000 });
+    for (const b of footprint) {
+      expect(source.at(b.time)!.buy).toBeCloseTo(fromTrades.at(b.time)!.buy, 9);
+      expect(source.at(b.time)!.sell).toBeCloseTo(fromTrades.at(b.time)!.sell, 9);
+    }
   });
 });

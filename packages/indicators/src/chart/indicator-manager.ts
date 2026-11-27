@@ -18,7 +18,13 @@ import { createDefaultRegistry } from '../builtins.js';
 import type { IndicatorRegistry } from '../registry.js';
 import type { IndicatorResult } from '../runner.js';
 import { IndicatorRunner } from '../runner.js';
-import type { Bar, IndicatorContext, IndicatorDefinition, OutputSpec } from '../types.js';
+import type {
+  Bar,
+  IndicatorContext,
+  IndicatorDefinition,
+  OutputSpec,
+  VolumeDeltaSource,
+} from '../types.js';
 import { IndicatorError } from '../types.js';
 
 export interface OutputStyle {
@@ -917,7 +923,26 @@ export class IndicatorManager {
   setSession(session: TradingSession | null): void {
     if (this.destroyed) throw new IndicatorError('indicator manager has been destroyed');
     if (session === this._context.session) return;
-    this._context = { session };
+    this.setContext({ ...this._context, session });
+  }
+
+  /** The buy/sell volume source volume-delta indicators (CVD) use, or null. */
+  volumeDelta(): VolumeDeltaSource | null {
+    return this._context.volumeDelta ?? null;
+  }
+
+  /**
+   * Sets per-bar buy/sell volume from trades (e.g. `volumeDeltaFromTrades` from `@market-chart/charts`) and
+   * recomputes every indicator. Call it again after the source received older trades (history); trades of the
+   * forming bar are picked up with the bar's next update. Null goes back to estimates from the bars.
+   */
+  setVolumeDelta(source: VolumeDeltaSource | null): void {
+    if (this.destroyed) throw new IndicatorError('indicator manager has been destroyed');
+    this.setContext({ ...this._context, volumeDelta: source });
+  }
+
+  private setContext(context: IndicatorContext): void {
+    this._context = context;
     for (const instance of this.instances.values()) {
       try {
         instance.applyContext(this._context);

@@ -226,6 +226,7 @@ export const fa: Record<TranslationKey, Message> = {
   'indicatorName.donchian': 'کانال‌های دانچیان',
   'indicatorName.volume': 'حجم',
   'indicatorName.obv': 'حجم تعادلی',
+  'indicatorName.cvd': 'دلتای حجم تجمعی',
   'indicatorName.vwap': 'میانگین قیمت وزنی حجمی',
   'indicatorName.mfi': 'شاخص جریان پول',
   'indicatorName.pivots': 'نقاط پیوت',
