@@ -1,6 +1,6 @@
 # @market-chart/drawing-tools
 
-Interactive drawings for `@market-chart/core`: 35 tools with selection, dragging, handles, magnet snapping, undo/redo,
+Interactive drawings for `@market-chart/core`: 36 tools with selection, dragging, handles, magnet snapping, undo/redo,
 copy/paste, locking, grouping, z-order and validated JSON persistence.
 
 ```ts
@@ -53,15 +53,15 @@ drawings.load(saved, { resolveSeriesId: (stored) => mapping[stored] });
 
 ## Tools
 
-| Category  | Tools                                                                                                            |
-| --------- | ---------------------------------------------------------------------------------------------------------------- |
-| Lines     | Trend Line, Ray, Extended Line, Arrow, Horizontal Line, Horizontal Ray, Vertical Line                            |
-| Shapes    | Rectangle, Circle, Ellipse, Parallel Channel                                                                     |
-| Text      | Text, Note, Callout, Price Label                                                                                 |
-| Measure   | Long Position, Short Position (with risk/reward), Price Range, Date Range, Date and Price Range                  |
-| Fibonacci | Retracement, Trend-Based Extension, Fan, Channel, Time Zones, Arcs, Wedge                                        |
-| Gann      | Gann Fan, Gann Box                                                                                               |
-| Patterns  | Pitchfork, Schiff Pitchfork, Regression Channel, Elliott Impulse (12345), Elliott Correction (ABC), Cyclic Lines |
+| Category  | Tools                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Lines     | Trend Line, Ray, Extended Line, Arrow, Horizontal Line, Horizontal Ray, Vertical Line                                       |
+| Shapes    | Rectangle, Circle, Ellipse, Parallel Channel                                                                                |
+| Text      | Text, Note, Callout, Price Label                                                                                            |
+| Measure   | Long Position, Short Position (with risk/reward), Price Range, Date Range, Date and Price Range, Fixed Range Volume Profile |
+| Fibonacci | Retracement, Trend-Based Extension, Fan, Channel, Time Zones, Arcs, Wedge                                                   |
+| Gann      | Gann Fan, Gann Box                                                                                                          |
+| Patterns  | Pitchfork, Schiff Pitchfork, Regression Channel, Elliott Impulse (12345), Elliott Correction (ABC), Cyclic Lines            |
 
 Conventions:
 
@@ -69,6 +69,12 @@ Conventions:
 - **Regression channel:** a least-squares fit of the source closes between its two points. The `levels` setting
   gives the standard-deviation multiples of the outer lines (default ±2σ).
 - **Long/Short Position:** these are the risk/reward tools; they show the target, the stop and the R:R ratio.
+- **Fixed range volume profile:** the volume at each price between its two points (24 rows, drawn from the left
+  point), split into up and down bars, with the value area (70 %) highlighted and the point of control (POC)
+  line and price. Each bar's volume is spread evenly over its range; without volume it counts bars. It follows
+  new and corrected bars and the anchors when dragged. The row count is fixed for now.
+- **Custom data-driven tools** read the source through `compute(drawing, data)`: `data.values(from, to)` (closes)
+  and `data.bars(from, to)` (OHLC and volume).
 
 ## React (headless)
 

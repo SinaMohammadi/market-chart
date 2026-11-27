@@ -205,6 +205,7 @@ export const en = {
   'tool.pitchfork': 'Pitchfork',
   'tool.schiff-pitchfork': 'Schiff Pitchfork',
   'tool.regression-channel': 'Regression Channel',
+  'tool.fixed-range-volume-profile': 'Fixed Range Volume Profile',
   'tool.elliott-impulse': 'Elliott Impulse Wave (12345)',
   'tool.elliott-correction': 'Elliott Correction Wave (ABC)',
   'tool.cyclic-lines': 'Cyclic Lines',

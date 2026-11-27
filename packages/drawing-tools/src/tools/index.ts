@@ -14,6 +14,7 @@ export * from './lines.js';
 export * from './measure.js';
 export * from './patterns.js';
 export * from './shapes.js';
+export * from './volume-profile.js';
 export { formatDuration } from './common.js';
 
 /** All built-in tools in toolbar order. */

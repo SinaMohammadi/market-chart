@@ -29,6 +29,10 @@ const FIVE = 5 * MINUTE;
 
 function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>): () => void {
   const cleanups: (() => void)[] = [];
+  // When the page closes, React destroys the chart first; its series and layers are gone with it.
+  const cleanup = (): void => {
+    if (!chart.destroyed) cleanups.forEach((c) => c());
+  };
   const candles = () => {
     const s = chart.addSeries('candlestick');
     s.setData(data.bars);
@@ -58,7 +62,7 @@ function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>):
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: data.bars.length - 300, to: data.bars.length });
-      return () => cleanups.forEach((c) => c());
+      return cleanup;
     }
     case 'footprint': {
       const fp = addFootprintSeries(chart, { tickSize: data.tick });
@@ -80,7 +84,7 @@ function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>):
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: data.footprint.length - 12, to: data.footprint.length });
-      return () => cleanups.forEach((c) => c());
+      return cleanup;
     }
     case 'structure': {
       // BOS / CHoCH, order blocks, fair value gaps and equal highs / lows, from the candles alone.
@@ -90,7 +94,7 @@ function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>):
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: data.bars.length - 250, to: data.bars.length + 5 });
-      return () => cleanups.forEach((c) => c());
+      return cleanup;
     }
     case 'heatmap': {
       const heat = addHeatmapSeries(chart, { priceStep: data.tick });
@@ -100,7 +104,7 @@ function build(chart: ChartApi, view: ViewId, data: ReturnType<typeof useData>):
     }
   }
   chart.timeScale().fitContent();
-  return () => cleanups.forEach((c) => c());
+  return cleanup;
 }
 
 /** Synthetic 5-minute bars, trades consistent with them, and order books around their closes. */

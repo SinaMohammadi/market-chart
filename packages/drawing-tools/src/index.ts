@@ -4,6 +4,7 @@
 export type {
   Anchor,
   Drawing,
+  DrawingBar,
   DrawingDataAccess,
   DrawingStyle,
   DrawingToolCategory,

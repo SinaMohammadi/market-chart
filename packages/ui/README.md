@@ -322,7 +322,7 @@ The object tree panel (sidebar → Object tree) lists:
 | Indicator  | `indicator.settings`, `indicator.appearance`, `indicator.duplicate`, `indicator.visibility`, `indicator.moveToPane`, `indicator.reset`, `indicator.remove`                                                                                                                                      |
 | Axes       | `axis.resetScale`, `axis.autoScale`, `axis.invert`, `axis.scaleMode`, `axis.resetTime`, `axis.timeVisible`, `axis.settings`                                                                                                                                                                     |
 | Header     | `header.symbol`, `header.compare`, `header.indicators`, `header.drawingTools`, `header.undo` (Mod+Z), `header.redo` (Mod+Shift+Z), `header.saveLayout` (Mod+S), `header.loadWorkspace`, `header.language`, `header.settings`, `header.screenshot` (Alt+S), `header.export`, `header.fullscreen` |
-| Sidebar    | `sidebar.cursor` (Escape), `sidebar.crosshair`, `tool.<type>` for each of the 35 drawing tools, `sidebar.magnet`, `sidebar.removeAll`, `sidebar.<panel>`                                                                                                                                        |
+| Sidebar    | `sidebar.cursor` (Escape), `sidebar.crosshair`, `tool.<type>` for each of the 36 drawing tools, `sidebar.magnet`, `sidebar.removeAll`, `sidebar.<panel>`                                                                                                                                        |
 
 `builtins: { exclude: ['header.compare'] }` leaves some out, and `builtins: false` leaves out all of them.
 `Mod` is ⌘ on Apple platforms and Ctrl elsewhere.

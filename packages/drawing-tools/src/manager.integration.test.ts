@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChart } from '@market-chart/core';
 import type { ChartApi, SeriesApi } from '@market-chart/core';
-import { HOUR, generateBars, installCanvasMock } from '@market-chart/testing';
+import {
+  HOUR,
+  clearDrawnTexts,
+  drawnTexts,
+  generateBars,
+  installCanvasMock,
+} from '@market-chart/testing';
 import { DrawingManager, MAX_LOADED_DRAWINGS } from './manager.js';
 import { builtInTools } from './tools/index.js';
 import type { Anchor } from './types.js';
@@ -150,6 +156,54 @@ describe('DrawingManager', () => {
     expect(manager.list()).toHaveLength(0);
     key('z', { ctrlKey: true });
     expect(manager.list()).toHaveLength(1);
+  });
+
+  it('fixed range volume profile follows its range and the data', () => {
+    const ctx = chart.element().querySelector('canvas')!.getContext('2d')!;
+    const pocLabels = () => {
+      clearDrawnTexts(ctx);
+      chart.render();
+      return drawnTexts(ctx)
+        .map((t) => t.text)
+        .filter((t) => /^\d+(\.\d+)?$/.test(t));
+    };
+    const before = pocLabels();
+    const profile = manager.add({
+      type: 'fixed-range-volume-profile',
+      points: [
+        { time: bars[120]!.time, price: mid(120) },
+        { time: bars[150]!.time, price: mid(150) },
+      ],
+    });
+    const first = pocLabels().filter((t) => !before.includes(t));
+    expect(first).toHaveLength(1);
+    const pocPrice = Number(first[0]);
+    const range = bars.slice(120, 151);
+    expect(pocPrice).toBeGreaterThanOrEqual(Math.min(...range.map((b) => b.low)));
+    expect(pocPrice).toBeLessThanOrEqual(Math.max(...range.map((b) => b.high)));
+    // New data: the profile is recomputed (prices shifted by 50).
+    candles.setData(
+      bars.map((b) => ({
+        ...b,
+        open: b.open + 50,
+        high: b.high + 50,
+        low: b.low + 50,
+        close: b.close + 50,
+      })),
+    );
+    const shifted = pocLabels().filter((t) => !before.includes(t));
+    expect(Number(shifted[0])).toBeCloseTo(pocPrice + 50, 1);
+    // A different range: moving an anchor changes the profile.
+    manager.update(profile.id, {
+      points: [
+        { time: bars[160]!.time, price: mid(160) },
+        { time: bars[190]!.time, price: mid(190) },
+      ],
+    });
+    const moved = pocLabels().filter((t) => !before.includes(t));
+    const later = bars.slice(160, 191);
+    expect(Number(moved[0])).toBeGreaterThanOrEqual(Math.min(...later.map((b) => b.low)) + 50);
+    expect(Number(moved[0])).toBeLessThanOrEqual(Math.max(...later.map((b) => b.high)) + 50);
   });
 
   it('edits a single anchor by dragging its handle', () => {

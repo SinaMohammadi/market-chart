@@ -22,6 +22,7 @@ import { project } from './tools/common.js';
 import type {
   Anchor,
   Drawing,
+  DrawingBar,
   DrawingDataAccess,
   DrawingStyle,
   DrawingToolDefinition,
@@ -662,32 +663,67 @@ export class DrawingManager {
    * Pushes (time, logical) of the first and last point read onto `probes`.
    */
   private dataAccess(series: SeriesApi, probes: number[]): DrawingDataAccess {
+    /** Visits the series' points in [from, to] in time order; remembers the first and last for the cache. */
+    const visit = (
+      from: number,
+      to: number,
+      each: (logical: number, time: number, point: Record<string, unknown>) => boolean,
+    ): void => {
+      const ts = this.chart.timeScale();
+      const last = series.lastPoint();
+      const a = ts.timeToLogical(from);
+      const b = last ? ts.timeToLogical(Math.min(to, last.time)) : null;
+      if (a === null || b === null) return;
+      let first = -1;
+      let lastIndex = -1;
+      for (let i = Math.max(0, Math.ceil(a)); i <= Math.floor(b); i++) {
+        const time = ts.logicalToTime(i);
+        if (time === null || time < from) continue;
+        const p = series.dataAt(time) as Record<string, unknown> | undefined;
+        if (!p || !each(i, time, p)) continue;
+        if (first < 0) first = i;
+        lastIndex = i;
+      }
+      if (first >= 0) {
+        probes.push(ts.logicalToTime(first)!, first);
+        probes.push(ts.logicalToTime(lastIndex)!, lastIndex);
+      }
+    };
+    const num = (v: unknown): number =>
+      typeof v === 'number' && Number.isFinite(v) ? v : Number.NaN;
     return {
       values: (from, to) => {
         const logical: number[] = [];
         const value: number[] = [];
-        const ts = this.chart.timeScale();
-        const last = series.lastPoint();
-        const a = ts.timeToLogical(from);
-        const b = last ? ts.timeToLogical(Math.min(to, last.time)) : null;
-        if (a === null || b === null) return { logical, value };
-        for (let i = Math.max(0, Math.ceil(a)); i <= Math.floor(b); i++) {
-          const time = ts.logicalToTime(i);
-          if (time === null || time < from) continue;
-          const p = series.dataAt(time) as { close?: number; value?: number } | undefined;
-          const v = p?.close ?? p?.value;
-          if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+        visit(from, to, (i, _time, p) => {
+          const v = num(p['close'] ?? p['value']);
+          if (!Number.isFinite(v)) return false;
           logical.push(i);
           value.push(v);
-        }
-        if (logical.length) {
-          probes.push(ts.logicalToTime(logical[0]!)!, logical[0]!);
-          probes.push(
-            ts.logicalToTime(logical[logical.length - 1]!)!,
-            logical[logical.length - 1]!,
-          );
-        }
+          return true;
+        });
         return { logical, value };
+      },
+      bars: (from, to) => {
+        const out: DrawingBar[] = [];
+        visit(from, to, (i, time, p) => {
+          const close = num(p['close'] ?? p['value']);
+          if (!Number.isFinite(close)) return false;
+          const open = num(p['open']);
+          const high = num(p['high']);
+          const low = num(p['low']);
+          out.push({
+            time,
+            logical: i,
+            open: Number.isFinite(open) ? open : close,
+            high: Number.isFinite(high) ? high : close,
+            low: Number.isFinite(low) ? low : close,
+            close,
+            volume: num(p['volume']),
+          });
+          return true;
+        });
+        return out;
       },
     };
   }

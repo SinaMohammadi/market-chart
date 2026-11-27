@@ -67,13 +67,27 @@ export interface DrawingView {
   formatPrice(price: number): string;
 }
 
-/** Read access to the source series values (closes), used by data-driven tools such as the regression channel. */
+/** One bar of the source series for data-driven tools (line series: open = high = low = close = value). */
+export interface DrawingBar {
+  readonly time: number;
+  readonly logical: number;
+  readonly open: number;
+  readonly high: number;
+  readonly low: number;
+  readonly close: number;
+  /** NaN when the series has no volume. */
+  readonly volume: number;
+}
+
+/** Read access to the source series, used by data-driven tools such as the regression channel. */
 export interface DrawingDataAccess {
-  /** Points with `from <= time <= to`, as bar logical index and value. */
+  /** Points with `from <= time <= to`, as bar logical index and value (close). */
   values(
     from: number,
     to: number,
   ): { readonly logical: readonly number[]; readonly value: readonly number[] };
+  /** Bars with `from <= time <= to` (OHLC and volume), e.g. for a volume profile. */
+  bars(from: number, to: number): readonly DrawingBar[];
 }
 
 export type DrawingToolCategory =

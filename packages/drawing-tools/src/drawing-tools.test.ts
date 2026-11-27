@@ -84,6 +84,18 @@ const data: DrawingDataAccess = {
     }
     return { logical, value };
   },
+  bars: (from, to) => {
+    const { logical, value } = data.values(from, to);
+    return logical.map((i, k) => ({
+      time: i * 1000,
+      logical: i,
+      open: value[k]! - (i % 3 ? 0.5 : -0.5),
+      high: value[k]! + 1,
+      low: value[k]! - 1,
+      close: value[k]!,
+      volume: 10 + i,
+    }));
+  },
 };
 
 describe('geometry', () => {
@@ -102,10 +114,10 @@ describe('geometry', () => {
 });
 
 describe('built-in tools', () => {
-  it('registers 35 tools with unique types', () => {
+  it('registers 36 tools with unique types', () => {
     const registry = createDefaultToolRegistry();
-    expect(registry.list()).toHaveLength(35);
-    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(35);
+    expect(registry.list()).toHaveLength(36);
+    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(36);
   });
 
   for (const tool of builtInTools) {
@@ -139,6 +151,11 @@ describe('built-in tools', () => {
           x: view.logicalToX(r.from),
           y: view.priceToY(r.intercept + r.slope * r.from),
         });
+      }
+      if (tool.type === 'fixed-range-volume-profile') {
+        const p = derived as { low: number; high: number };
+        const [a, b] = handles as [{ x: number; y: number }, { x: number; y: number }];
+        onShape.push({ x: (a.x + b.x) / 2, y: view.priceToY((p.low + p.high) / 2) });
       }
       const hits = onShape.map((h) => tool.distance(d, view, h.x, h.y, derived));
       expect(Math.min(...hits)).toBeLessThan(8);

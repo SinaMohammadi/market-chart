@@ -1,3 +1,4 @@
+import { fixedRangeVolumeProfile } from './volume-profile.js';
 import { boxOf, distanceToBox } from '../geometry.js';
 import { arrowHead, fillBox, label, line, stroke } from '../render.js';
 import type { Anchor, Drawing, DrawingToolDefinition, DrawingView, Point } from '../types.js';
@@ -209,4 +210,11 @@ export const priceRange = range('price-range', 'Price Range', true, false);
 export const dateRange = range('date-range', 'Date Range', false, true);
 export const datePriceRange = range('date-price-range', 'Date and Price Range', true, true);
 
-export const measureTools = [longPosition, shortPosition, priceRange, dateRange, datePriceRange];
+export const measureTools = [
+  longPosition,
+  shortPosition,
+  priceRange,
+  dateRange,
+  datePriceRange,
+  fixedRangeVolumeProfile,
+];

@@ -195,6 +195,7 @@ export const fa: Record<TranslationKey, Message> = {
   'tool.pitchfork': 'چنگال اندروز',
   'tool.schiff-pitchfork': 'چنگال شیف',
   'tool.regression-channel': 'کانال رگرسیون',
+  'tool.fixed-range-volume-profile': 'پروفایل حجم بازه ثابت',
   'tool.elliott-impulse': 'موج شتابدار الیوت (۱۲۳۴۵)',
   'tool.elliott-correction': 'موج اصلاحی الیوت (ABC)',
   'tool.cyclic-lines': 'خطوط چرخه‌ای',

@@ -21,6 +21,7 @@ import {
 } from './index.js';
 import type { MenuEntry, UiPreferences } from './index.js';
 import { createI18n } from '@market-chart/i18n';
+import { builtInTools } from '@market-chart/drawing-tools';
 import { builtInIndicators } from '@market-chart/indicators';
 
 const noop = () => undefined;
@@ -480,6 +481,16 @@ describe('utilities', () => {
     }
     expect(missing).toEqual([]);
     expect(builtInIndicators.length).toBe(45);
+  });
+
+  it('names every built-in drawing tool in English, Persian and Arabic', () => {
+    const i18n = createI18n();
+    const missing = builtInTools.flatMap(({ type }) =>
+      ['en', 'fa', 'ar']
+        .filter((l) => !i18n.has(`tool.${type}` as const, l))
+        .map((l) => `${l}:${type}`),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('labels timeframes in the current language', () => {

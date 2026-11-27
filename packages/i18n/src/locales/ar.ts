@@ -209,6 +209,7 @@ export const ar: Record<TranslationKey, Message> = {
   'tool.pitchfork': 'الشوكة',
   'tool.schiff-pitchfork': 'شوكة شيف',
   'tool.regression-channel': 'قناة الانحدار',
+  'tool.fixed-range-volume-profile': 'ملف الحجم لنطاق ثابت',
   'tool.elliott-impulse': 'موجة إليوت الدافعة (١٢٣٤٥)',
   'tool.elliott-correction': 'موجة إليوت التصحيحية (ABC)',
   'tool.cyclic-lines': 'خطوط دورية',
