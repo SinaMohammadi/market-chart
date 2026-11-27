@@ -212,6 +212,12 @@ export const ar: Record<TranslationKey, Message> = {
   'tool.fixed-range-volume-profile': 'ملف الحجم لنطاق ثابت',
   'tool.elliott-impulse': 'موجة إليوت الدافعة (١٢٣٤٥)',
   'tool.elliott-correction': 'موجة إليوت التصحيحية (ABC)',
+  'tool.elliott-triangle': 'موجة إليوت المثلثية (ABCDE)',
+  'tool.elliott-double-combo': 'موجة إليوت المركبة المزدوجة (WXY)',
+  'tool.elliott-triple-combo': 'موجة إليوت المركبة الثلاثية (WXYXZ)',
+  'tool.modified-schiff-pitchfork': 'شوكة شيف المعدلة',
+  'tool.gann-square': 'مربع جان',
+  'tool.gann-square-fixed': 'مربع جان الثابت',
   'tool.cyclic-lines': 'خطوط دورية',
 
   'indicatorCategory.trend': 'الاتجاه',

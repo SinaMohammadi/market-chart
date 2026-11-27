@@ -13,7 +13,13 @@ import { baseStyle, resolveStyle, sanitizeStyle } from './style.js';
 import { builtInTools } from './tools/index.js';
 import { fibRetracement } from './tools/fibonacci.js';
 import { longPosition } from './tools/measure.js';
-import { linearRegression } from './tools/patterns.js';
+import { gannSquareFixed, gannSquareTool } from './tools/gann.js';
+import {
+  linearRegression,
+  modifiedSchiffPitchfork,
+  pitchforkTool,
+  schiffPitchfork,
+} from './tools/patterns.js';
 import { channelOffset } from './tools/shapes.js';
 import type {
   Anchor,
@@ -114,10 +120,10 @@ describe('geometry', () => {
 });
 
 describe('built-in tools', () => {
-  it('registers 36 tools with unique types', () => {
+  it('registers 42 tools with unique types', () => {
     const registry = createDefaultToolRegistry();
-    expect(registry.list()).toHaveLength(36);
-    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(36);
+    expect(registry.list()).toHaveLength(42);
+    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(42);
   });
 
   for (const tool of builtInTools) {
@@ -280,5 +286,40 @@ describe('history', () => {
     expect(h.undo()![0]!.id).toBe('z');
     expect(h.undo()![0]!.id).toBe('y');
     expect(h.undo()).toBeNull();
+  });
+});
+
+describe('pitchforks and Gann squares', () => {
+  // A(0, 100), B(10 bars, 200), C(20 bars, 100): the middle of B–C is at 15 bars, price 150.
+  const points = [anchor(0, 100), anchor(10, 200), anchor(20, 100)];
+  const at = (bars: number, price: number) => ({ x: bars * 10, y: view.priceToY(price) });
+  const near = (tool: typeof pitchforkTool, bars: number, price: number) => {
+    const p = at(bars, price);
+    return tool.distance(drawingOf(tool, points), view, p.x, p.y, undefined);
+  };
+
+  it('starts the median at A (Andrews), halfway in price (Schiff) or in time and price (modified)', () => {
+    // Schiff: the median starts at A's time, halfway between A's and B's prices.
+    expect(near(schiffPitchfork, 0, 150)).toBeLessThan(1);
+    // Modified Schiff: halfway in time too (5 bars), so A's time is 50 px before the start.
+    expect(near(modifiedSchiffPitchfork, 0, 150)).toBeGreaterThan(40);
+    expect(near(modifiedSchiffPitchfork, 5, 150)).toBeLessThan(1);
+    // Andrews: the median starts at A itself.
+    expect(near(pitchforkTool, 0, 100)).toBeLessThan(1);
+    expect(near(pitchforkTool, 0, 150)).toBeGreaterThan(40);
+  });
+
+  it('fixed Gann square keeps its price-per-bar ratio when a corner is dragged', () => {
+    // 10 bars and 100 price: 10 per bar.
+    const square = [anchor(0, 100), anchor(10, 200)];
+    const moved = gannSquareFixed.moveHandle!(square, 1, anchor(20, 50), view);
+    expect(moved[0]).toEqual(square[0]);
+    expect(moved[1]!.time).toBe(anchor(20, 0).time);
+    expect(moved[1]!.price).toBeCloseTo(300, 9);
+    // Dragging the first corner keeps the ratio too.
+    const first = gannSquareFixed.moveHandle!(square, 0, anchor(5, 999), view);
+    expect(first[0]!.price).toBeCloseTo(150, 9);
+    // The free Gann square follows the pointer.
+    expect(gannSquareTool.moveHandle).toBeUndefined();
   });
 });

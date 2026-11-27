@@ -36,7 +36,7 @@ packages/
   testing/        @market-chart/testing        deterministic synthetic datasets, test helpers
   charts/         @market-chart/charts         chart-type transforms, custom renderers, profiles, order flow
   indicators/     @market-chart/indicators     indicator engine, 45 built-ins, chart manager; "./react" hooks
-  drawing-tools/  @market-chart/drawing-tools  drawing manager, 36 tools, history, persistence; "./react" hooks
+  drawing-tools/  @market-chart/drawing-tools  drawing manager, 42 tools, history, persistence; "./react" hooks
   plugins/        @market-chart/plugins        (planned) first-party plugins (watermark, legends, …)
   datafeed/       @market-chart/datafeed       Datafeed contract, static/REST/WS/SSE/synthetic adapters, CSV/JSON, chart binding; "./react"
   themes/         @market-chart/themes         (planned) extra themes; dark/light ship in core
@@ -511,7 +511,7 @@ API; no engine behaviour changed.
 | Foundation                    | monorepo, core model, Canvas renderer, time/price scales, candlestick/bar/line/area/histogram, pan/zoom/crosshair, React bindings, static SSR chart                                                                                                                           | done    |
 | Professional engine           | left scales, label collision, per-series formatters, pane resize, kinetic scroll, keyboard, touch crosshair, crosshair API                                                                                                                                                    | done    |
 | Indicators                    | engine, incremental calculation, 44 standard indicators, chart manager, React bindings, serialisation                                                                                                                                                                         | done    |
-| Drawing tools                 | input handlers, drawing manager, 36 tools, selection, magnet, undo/redo, clipboard, persistence                                                                                                                                                                               | done    |
+| Drawing tools                 | input handlers, drawing manager, 42 tools, selection, magnet, undo/redo, clipboard, persistence                                                                                                                                                                               | done    |
 | Advanced features             | custom series, sync, layouts, advanced chart types, volume/market profile, order flow, heatmap, plugin versions                                                                                                                                                               | done    |
 | Data and persistence          | datafeed contract and adapters, chart binding with pagination, storage adapters, schemas and migrations, autosave, conflicts, cross-tab sync, workspaces, import/export                                                                                                       | done    |
 | SSR and performance           | import-safety and hydration tests, ProgressiveChart, Next.js App Router example, benchmarks (100K/500K/1M), memory profiling, columnar data paths                                                                                                                             | done    |

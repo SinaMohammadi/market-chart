@@ -21,11 +21,22 @@ interface Fork {
   readonly lower: [Point, Point];
 }
 
-/** Andrews (or Schiff) pitchfork geometry in pixels, before extension. */
-function fork(d: Drawing, view: DrawingView, schiff: boolean): Fork | null {
+/**
+ * Where the median line starts: the first point (Andrews), halfway to the second point in price only
+ * (Schiff), or halfway in both time and price (modified Schiff).
+ */
+type ForkKind = 'andrews' | 'schiff' | 'modified-schiff';
+
+/** Pitchfork geometry in pixels, before extension. */
+function fork(d: Drawing, view: DrawingView, kind: ForkKind): Fork | null {
   if (d.points.length < 3) return null;
   const [a, b, c] = project(d, view) as [Point, Point, Point];
-  const start = schiff ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a;
+  const start =
+    kind === 'modified-schiff'
+      ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      : kind === 'schiff'
+        ? { x: a.x, y: (a.y + b.y) / 2 }
+        : a;
   const mid = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
   const dx = mid.x - start.x;
   const dy = mid.y - start.y;
@@ -36,7 +47,7 @@ function fork(d: Drawing, view: DrawingView, schiff: boolean): Fork | null {
   };
 }
 
-function pitchfork(type: string, name: string, schiff: boolean): DrawingToolDefinition {
+function pitchfork(type: string, name: string, kind: ForkKind): DrawingToolDefinition {
   return {
     type,
     name,
@@ -45,7 +56,7 @@ function pitchfork(type: string, name: string, schiff: boolean): DrawingToolDefi
     defaultStyle: { fillColor: 'rgba(41, 98, 255, 0.08)' },
     draw(ctx, d, view, state) {
       const pts = project(d, view);
-      const f = fork(d, view, schiff);
+      const f = fork(d, view, kind);
       stroke(ctx, d.style, state);
       if (!f) {
         polyline(ctx, pts);
@@ -70,10 +81,10 @@ function pitchfork(type: string, name: string, schiff: boolean): DrawingToolDefi
         withAlpha(d.style.lineColor, 0.7),
       );
       line(ctx, pts[1]!, pts[2]!);
-      if (schiff) line(ctx, pts[0]!, f.median[0]);
+      if (kind !== 'andrews') line(ctx, pts[0]!, f.median[0]);
     },
     distance(d, view, x, y) {
-      const f = fork(d, view, schiff);
+      const f = fork(d, view, kind);
       if (!f) return distanceToPolyline({ x, y }, project(d, view));
       const p = { x, y };
       return Math.min(
@@ -85,8 +96,13 @@ function pitchfork(type: string, name: string, schiff: boolean): DrawingToolDefi
   };
 }
 
-export const pitchforkTool = pitchfork('pitchfork', 'Pitchfork', false);
-export const schiffPitchfork = pitchfork('schiff-pitchfork', 'Schiff Pitchfork', true);
+export const pitchforkTool = pitchfork('pitchfork', 'Pitchfork', 'andrews');
+export const schiffPitchfork = pitchfork('schiff-pitchfork', 'Schiff Pitchfork', 'schiff');
+export const modifiedSchiffPitchfork = pitchfork(
+  'modified-schiff-pitchfork',
+  'Modified Schiff Pitchfork',
+  'modified-schiff',
+);
 
 /** Least-squares fit of the source values between the two anchor times. */
 export interface Regression {
@@ -265,11 +281,37 @@ export const cyclicLines: DrawingToolDefinition = {
   distance: (d, view, x) => Math.min(...cycleXs(d, view).map((cx) => Math.abs(x - cx))),
 };
 
+export const elliottTriangle = wave('elliott-triangle', 'Elliott Triangle Wave (ABCDE)', [
+  '(0)',
+  '(A)',
+  '(B)',
+  '(C)',
+  '(D)',
+  '(E)',
+]);
+
+export const elliottDoubleCombo = wave('elliott-double-combo', 'Elliott Double Combo Wave (WXY)', [
+  '(0)',
+  '(W)',
+  '(X)',
+  '(Y)',
+]);
+
+export const elliottTripleCombo = wave(
+  'elliott-triple-combo',
+  'Elliott Triple Combo Wave (WXYXZ)',
+  ['(0)', '(W)', '(X)', '(Y)', '(X)', '(Z)'],
+);
+
 export const patternTools = [
   pitchforkTool,
   schiffPitchfork,
+  modifiedSchiffPitchfork,
   regressionChannel,
   elliottImpulse,
   elliottCorrection,
+  elliottTriangle,
+  elliottDoubleCombo,
+  elliottTripleCombo,
   cyclicLines,
 ];

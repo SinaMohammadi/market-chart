@@ -136,7 +136,7 @@ const examples: Example[] = [
     id: 'drawings',
     title: 'Drawing tools',
     description:
-      '36 drawing tools from @market-chart/drawing-tools with selection, dragging, handles, magnet, undo/redo, copy/paste, locking, grouping, z-order and JSON save/load. The toolbar is app code built on the headless useDrawingToolbar hook.',
+      '42 drawing tools from @market-chart/drawing-tools with selection, dragging, handles, magnet, undo/redo, copy/paste, locking, grouping, z-order and JSON save/load. The toolbar is app code built on the headless useDrawingToolbar hook.',
     component: DrawingsExample,
   },
   {

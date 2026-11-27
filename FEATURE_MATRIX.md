@@ -256,28 +256,29 @@ their workspace links exist; the same sources pass through the root `tsc` config
 
 ## Drawing tools
 
-| Feature                                                                                                        | Status                                  | Tests          | Package             |
-| -------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------- | ------------------- |
-| Plugin input handlers (capture gestures before pan/zoom, hover cursors, keys, double-click), isolated failures | Complete                                | Passed         | core                |
-| Overlay-only plugin redraw; time scale logical conversions (`timeToLogical`, `logicalToTime`, …)               | Complete                                | Passed         | core                |
-| Drawing model: data-space anchors, bar snapping, future times, per-series price mapping                        | Complete                                | Passed         | drawing-tools       |
-| Creation by click-click and drag; one-click seeded tools; rubber-band preview; Escape cancels                  | Complete                                | Passed         | drawing-tools       |
-| Selection (click, Shift+click), hover highlight, handles, move and handle editing                              | Complete                                | Passed         | drawing-tools       |
-| Magnet snapping to OHLC (weak / strong)                                                                        | Complete                                | Passed         | drawing-tools       |
-| Undo/redo (one entry per drag), delete, copy/paste, z-order, lock, visibility, grouping                        | Complete                                | Passed         | drawing-tools       |
-| Keyboard shortcuts (Delete, Ctrl/⌘+Z/Y/C/V, Esc)                                                               | Complete                                | Passed         | drawing-tools       |
-| Versioned, validated JSON persistence with series-id mapping and migration hook                                | Complete                                | Passed         | drawing-tools       |
-| Lines: trend line, ray, extended line, arrow, horizontal line, horizontal ray, vertical line                   | Complete                                | Passed         | drawing-tools       |
-| Shapes: rectangle, circle, ellipse, parallel channel                                                           | Complete                                | Passed         | drawing-tools       |
-| Text: text, note, callout, price label (text editing via the `textEdit` event)                                 | Complete                                | Passed         | drawing-tools       |
-| Measure: long/short position with risk/reward, price range, date range, date and price range                   | Complete                                | Passed         | drawing-tools       |
-| Fibonacci: retracement, extension, fan, channel, time zones, arcs, wedge                                       | Complete                                | Passed         | drawing-tools       |
-| Gann fan, Gann box                                                                                             | Complete                                | Passed         | drawing-tools       |
-| Pitchfork, Schiff pitchfork, regression channel, Elliott impulse/correction, cyclic lines                      | Complete                                | Passed         | drawing-tools       |
-| Tool registry and custom tool API (`defineTool`, geometry and render helpers)                                  | Complete                                | Passed         | drawing-tools       |
-| Headless React toolbar state (`useDrawingToolbar`, `useDrawingManager`)                                        | Complete                                | Manual         | drawing-tools/react |
-| Drawing toolbar example built on the headless hook                                                             | Complete (example)                      | Manual         | apps/playground     |
-| Touch drawing: drag, enlarged handles after a touch, long-press opens the drawing's menu without moving it     | Complete (touch: simulated events only) | Passed (jsdom) | drawing-tools, core |
+| Feature                                                                                                                                           | Status                                  | Tests          | Package             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------- | ------------------- |
+| Plugin input handlers (capture gestures before pan/zoom, hover cursors, keys, double-click), isolated failures                                    | Complete                                | Passed         | core                |
+| Overlay-only plugin redraw; time scale logical conversions (`timeToLogical`, `logicalToTime`, …)                                                  | Complete                                | Passed         | core                |
+| Drawing model: data-space anchors, bar snapping, future times, per-series price mapping                                                           | Complete                                | Passed         | drawing-tools       |
+| Creation by click-click and drag; one-click seeded tools; rubber-band preview; Escape cancels                                                     | Complete                                | Passed         | drawing-tools       |
+| Selection (click, Shift+click), hover highlight, handles, move and handle editing                                                                 | Complete                                | Passed         | drawing-tools       |
+| Magnet snapping to OHLC (weak / strong)                                                                                                           | Complete                                | Passed         | drawing-tools       |
+| Undo/redo (one entry per drag), delete, copy/paste, z-order, lock, visibility, grouping                                                           | Complete                                | Passed         | drawing-tools       |
+| Keyboard shortcuts (Delete, Ctrl/⌘+Z/Y/C/V, Esc)                                                                                                  | Complete                                | Passed         | drawing-tools       |
+| Versioned, validated JSON persistence with series-id mapping and migration hook                                                                   | Complete                                | Passed         | drawing-tools       |
+| Lines: trend line, ray, extended line, arrow, horizontal line, horizontal ray, vertical line                                                      | Complete                                | Passed         | drawing-tools       |
+| Shapes: rectangle, circle, ellipse, parallel channel                                                                                              | Complete                                | Passed         | drawing-tools       |
+| Text: text, note, callout, price label (text editing via the `textEdit` event)                                                                    | Complete                                | Passed         | drawing-tools       |
+| Measure: long/short position with risk/reward, price range, date range, date and price range                                                      | Complete                                | Passed         | drawing-tools       |
+| Fibonacci: retracement, extension, fan, channel, time zones, arcs, wedge                                                                          | Complete                                | Passed         | drawing-tools       |
+| Gann fan, Gann box, Gann square, Gann square fixed (keeps its price-per-bar ratio when resized)                                                   | Complete                                | Passed         | drawing-tools       |
+| Pitchfork, Schiff and modified Schiff pitchfork, regression channel, Elliott impulse, correction, triangle, double and triple combo, cyclic lines | Complete                                | Passed         | drawing-tools       |
+| Drawings shared between charts (`linkDrawings`: add, edit, remove; any interval; filter)                                                          | Complete                                | Passed (jsdom) | drawing-tools       |
+| Tool registry and custom tool API (`defineTool`, geometry and render helpers)                                                                     | Complete                                | Passed         | drawing-tools       |
+| Headless React toolbar state (`useDrawingToolbar`, `useDrawingManager`)                                                                           | Complete                                | Manual         | drawing-tools/react |
+| Drawing toolbar example built on the headless hook                                                                                                | Complete (example)                      | Manual         | apps/playground     |
+| Touch drawing: drag, enlarged handles after a touch, long-press opens the drawing's menu without moving it                                        | Complete (touch: simulated events only) | Passed (jsdom) | drawing-tools, core |
 
 ## Advanced features
 

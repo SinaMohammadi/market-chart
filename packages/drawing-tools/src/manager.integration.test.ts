@@ -9,6 +9,7 @@ import {
   generateBars,
   installCanvasMock,
 } from '@market-chart/testing';
+import { linkDrawings } from './link.js';
 import { DrawingManager, MAX_LOADED_DRAWINGS } from './manager.js';
 import { builtInTools } from './tools/index.js';
 import type { Anchor } from './types.js';
@@ -444,5 +445,77 @@ describe('DrawingManager', () => {
     manager.setVisible(false, [b.id]);
     expect(manager.get(b.id)!.visible).toBe(false);
     chart.render();
+  });
+});
+
+describe('linkDrawings', () => {
+  it('shares adding, editing and removing between charts on different intervals', () => {
+    // A second chart with 4-hour bars over the same period.
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const other = createChart(el, { autoSize: false, width: 800, height: 500 });
+    const fourHours = bars.filter((_, i) => i % 4 === 0);
+    other.addSeries('candlestick').setData(fourHours);
+    other.render();
+    const second = new DrawingManager(other);
+    try {
+      // One drawing on each chart before linking: both end up on both.
+      const early = manager.add({
+        type: 'horizontal-line',
+        points: [{ time: bars[100]!.time, price: mid(100) }],
+      });
+      const own = second.add({
+        type: 'horizontal-line',
+        points: [{ time: fourHours[30]!.time, price: mid(120) }],
+      });
+      const errors: unknown[] = [];
+      const unlink = linkDrawings([manager, second], { onError: (e) => errors.push(e) });
+      expect(second.get(early.id)).toBeDefined();
+      expect(manager.get(own.id)).toBeDefined();
+      // Adding: same id, same times and prices on the other chart.
+      const line = manager.add({
+        type: 'trend-line',
+        points: [
+          { time: bars[120]!.time, price: mid(120) },
+          { time: bars[160]!.time, price: mid(160) },
+        ],
+      });
+      expect(second.get(line.id)?.points).toEqual(line.points);
+      // Editing and styling on the second chart comes back to the first.
+      second.update(line.id, {
+        points: [line.points[0]!, { time: bars[180]!.time, price: mid(180) }],
+        style: { lineColor: '#ff0000' },
+        locked: true,
+      });
+      expect(manager.get(line.id)).toMatchObject({
+        points: [line.points[0], { time: bars[180]!.time, price: mid(180) }],
+        locked: true,
+      });
+      expect(manager.get(line.id)!.style.lineColor).toBe('#ff0000');
+      // Removing on either side.
+      second.remove(line.id);
+      expect(manager.get(line.id)).toBeUndefined();
+      // A filter keeps chart-specific drawings local; unlinking stops sharing.
+      unlink();
+      const filtered = linkDrawings([manager, second], {
+        filter: (d) => d.type === 'horizontal-line',
+      });
+      const local = manager.add({
+        type: 'rectangle',
+        points: [
+          { time: bars[110]!.time, price: mid(110) },
+          { time: bars[130]!.time, price: mid(130) },
+        ],
+      });
+      expect(second.get(local.id)).toBeUndefined();
+      filtered();
+      manager.remove(early.id);
+      expect(second.get(early.id)).toBeDefined();
+      expect(errors).toEqual([]);
+    } finally {
+      second.destroy();
+      other.destroy();
+      el.remove();
+    }
   });
 });

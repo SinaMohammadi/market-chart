@@ -208,6 +208,12 @@ export const en = {
   'tool.fixed-range-volume-profile': 'Fixed Range Volume Profile',
   'tool.elliott-impulse': 'Elliott Impulse Wave (12345)',
   'tool.elliott-correction': 'Elliott Correction Wave (ABC)',
+  'tool.elliott-triangle': 'Elliott Triangle Wave (ABCDE)',
+  'tool.elliott-double-combo': 'Elliott Double Combo Wave (WXY)',
+  'tool.elliott-triple-combo': 'Elliott Triple Combo Wave (WXYXZ)',
+  'tool.modified-schiff-pitchfork': 'Modified Schiff Pitchfork',
+  'tool.gann-square': 'Gann Square',
+  'tool.gann-square-fixed': 'Gann Square Fixed',
   'tool.cyclic-lines': 'Cyclic Lines',
 
   // ── indicator categories and common indicators (others fall back to their English name)

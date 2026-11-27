@@ -198,6 +198,12 @@ export const fa: Record<TranslationKey, Message> = {
   'tool.fixed-range-volume-profile': 'پروفایل حجم بازه ثابت',
   'tool.elliott-impulse': 'موج شتابدار الیوت (۱۲۳۴۵)',
   'tool.elliott-correction': 'موج اصلاحی الیوت (ABC)',
+  'tool.elliott-triangle': 'موج مثلثی الیوت (ABCDE)',
+  'tool.elliott-double-combo': 'موج ترکیبی دوگانه الیوت (WXY)',
+  'tool.elliott-triple-combo': 'موج ترکیبی سه‌گانه الیوت (WXYXZ)',
+  'tool.modified-schiff-pitchfork': 'چنگال شیف اصلاح‌شده',
+  'tool.gann-square': 'مربع گن',
+  'tool.gann-square-fixed': 'مربع گن ثابت',
   'tool.cyclic-lines': 'خطوط چرخه‌ای',
 
   'indicatorCategory.trend': 'روند',

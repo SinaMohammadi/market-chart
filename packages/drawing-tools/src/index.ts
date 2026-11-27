@@ -15,6 +15,8 @@ export type {
   Point,
 } from './types.js';
 export { DrawingError, defineTool } from './types.js';
+export { linkDrawings } from './link.js';
+export type { LinkDrawingsOptions } from './link.js';
 export { DrawingManager, MAX_LOADED_DRAWINGS, getDrawingManager } from './manager.js';
 export type {
   DrawingInput,
