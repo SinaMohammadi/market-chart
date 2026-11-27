@@ -38,6 +38,33 @@ let `@market-chart/ui` do it with the user's time-zone choice). Custom indicator
 Indicator outputs are ordinary series, so crosshair data, legends, scales and panes all work through the public
 chart API. Indicators can take another indicator's output as their source (for example, an SMA of the RSI).
 
+## In a Web Worker
+
+For very large recalculations (many indicators, millions of bars) without freezing the page:
+
+```ts
+// indicator-worker.ts: your own worker script, so your bundler handles it
+import { serveIndicators } from '@market-chart/indicators';
+serveIndicators(self);
+
+// on the page
+const worker = createIndicatorWorker(
+  new Worker(new URL('./indicator-worker.ts', import.meta.url), { type: 'module' }),
+);
+const result = await worker.compute('rsi', bars, { params: { length: 14 }, session, signal });
+```
+
+The result is the same as `computeIndicator`. Bars go as typed-array columns and results come back as transferred
+typed arrays. A session is sent as its description; a `volumeDelta` source is read for each bar on the page and
+sent as arrays. Custom indicators: `serveIndicators(self, { registry })`. Requests are validated in the worker,
+and errors come back as rejected promises. `signal` stops waiting (the worker finishes what it started);
+`close()` terminates the worker.
+
+A worker does not make one quick indicator faster: in Chromium on a desktop, RSI(14) over 1M bars took 45 ms on
+the page and 166 ms through a new worker (start-up and transfer included). It keeps the page responsive during
+heavy work; reuse one worker for many requests. Realtime updates of indicators on a chart stay on the page
+(they are O(1) per tick).
+
 ## React
 
 ```tsx
@@ -115,9 +142,6 @@ interval }))` from `@market-chart/charts`). Without it, `method: 'auto'` (defaul
 
 - **Market structure, order blocks, fair value gaps and liquidity zones** are in `@market-chart/charts`
   (`addMarketStructure`), since they draw zones rather than plot series.
-- **Running calculations in a worker:** `computeIndicator` is worker-safe, so you can call it from your own worker.
-  A ready-made worker transport was evaluated and not adopted, because incremental updates are already O(1) per
-  tick; see [PERFORMANCE.md](../../docs/PERFORMANCE.md).
 
 ## Security
 

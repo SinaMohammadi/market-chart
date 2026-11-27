@@ -200,6 +200,20 @@ export class TradingSession {
     return timeZone === this.timeZone ? this : new TradingSession({ ...this.spec, timeZone });
   }
 
+  /**
+   * The description this session was made from, as plain data (for storage or sending to a worker, where
+   * `createTradingSession(spec)` makes an equal session).
+   */
+  toSpec(): TradingSessionSpec {
+    const s = this.spec;
+    return {
+      hours: s.hours,
+      timeZone: this.timeZone,
+      ...(s.holidays ? { holidays: [...s.holidays] } : {}),
+      ...(s.specialHours ? { specialHours: { ...s.specialHours } } : {}),
+    };
+  }
+
   /** True when every instant is in a session (`24x7` without holidays or special hours). */
   get continuous(): boolean {
     return this.groups === null && this.holidays.size === 0 && this.special.size === 0;

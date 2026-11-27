@@ -86,8 +86,11 @@ lives only for the duration of one data-change dispatch.
   (`priceToCoordinate`, hit testing, plugins) without a measurable gain at these frame times. Revisit if
   profiling of a real application shows main-thread rendering as a bottleneck.
 - **Indicators in a Web Worker.** `computeIndicator(definition, bars, params)` is pure and returns typed
-  arrays, so it can run in a worker and its results can be transferred. A built-in worker is not shipped,
-  because bundlers handle worker files in libraries differently. The main-thread cost to plan for is roughly
+  arrays, so it can run in a worker and its results can be transferred. No worker file is shipped, because
+  bundlers handle worker files in libraries differently; instead the package has the transport
+  (`serveIndicators` in the application's own worker script, `createIndicatorWorker` on the page). RSI(14) over
+  1M bars: 45 ms on the page, 166 ms through a new worker including start-up and transfer (Chromium, desktop),
+  so a worker pays off for heavy or repeated work, not single quick indicators. The main-thread cost to plan for is roughly
   150–650 ms per indicator per 1M bars (Bollinger is the heaviest of the four measured); incremental realtime
   updates stay O(1).
 - **WebGL backend.** Not justified by these measurements; Canvas 2D stays the only backend.

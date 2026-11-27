@@ -62,3 +62,10 @@ export type {
   IndicatorStyle,
   OutputStyle,
 } from './chart/indicator-manager.js';
+export { createIndicatorWorker, serveIndicators } from './worker.js';
+export type {
+  BarColumns,
+  IndicatorWorker,
+  IndicatorWorkerComputeOptions,
+  WorkerEndpoint,
+} from './worker.js';

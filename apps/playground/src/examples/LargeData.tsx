@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react';
 import { Chart } from '@market-chart/react';
 import type { ChartApi, OhlcBar, SeriesApi } from '@market-chart/core';
-import { IndicatorManager } from '@market-chart/indicators';
+import {
+  IndicatorManager,
+  computeIndicator,
+  createIndicatorWorker,
+  indicators as definitions,
+} from '@market-chart/indicators';
+import type { IndicatorDefinition } from '@market-chart/indicators';
 import { MINUTE, generateBars } from '@market-chart/testing';
 
 const SIZES = [100_000, 500_000, 1_000_000] as const;
@@ -150,6 +156,36 @@ export function LargeDataExample() {
     setRunning(false);
   };
 
+  /** RSI over the loaded bars on the main thread and in a worker (the page stays responsive meanwhile). */
+  const workerRsi = async () => {
+    if (!data.current) return;
+    setRunning(true);
+    const bars = data.current.bars.map((b) => ({ ...b, volume: b.volume ?? Number.NaN }));
+    const t0 = performance.now();
+    const local = computeIndicator(definitions.rsi as unknown as IndicatorDefinition, bars, {
+      length: 14,
+    });
+    const t1 = performance.now();
+    const worker = createIndicatorWorker(
+      new Worker(new URL('./indicator-worker.ts', import.meta.url), { type: 'module' }),
+    );
+    try {
+      const t2 = performance.now();
+      const remote = await worker.compute('rsi', bars, { params: { length: 14 } });
+      const t3 = performance.now();
+      const last = remote.length - 1;
+      const sameLast = remote.values[0]![last] === local.values[0]![last];
+      add('RSI(14), main thread (blocks the page)', `${(t1 - t0).toFixed(0)} ms`);
+      add(
+        'RSI(14) in a worker (page stays responsive)',
+        `${(t3 - t2).toFixed(0)} ms including transfer and worker start-up · same result: ${sameLast ? 'yes' : 'NO'}`,
+      );
+    } finally {
+      worker.close();
+      setRunning(false);
+    }
+  };
+
   return (
     <>
       <div className="toolbar">
@@ -160,6 +196,9 @@ export function LargeDataExample() {
         ))}
         <button onClick={() => void measure()} disabled={!chart || running || !data.current}>
           Run measurements
+        </button>
+        <button onClick={() => void workerRsi()} disabled={!chart || running || !data.current}>
+          RSI in a worker
         </button>
         <span className="desc" style={{ margin: 0 }}>
           {running
