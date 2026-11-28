@@ -306,7 +306,11 @@ export class I18n {
       timeZone: 'UTC',
     },
   ): string {
-    const locale = withCalendar(this.formatLocale, 'gregory');
+    // Gregorian unless a calendar is asked for (some languages default to another one, e.g. fa → Solar Hijri).
+    const locale = withCalendar(
+      this.formatLocale,
+      (options as { calendar?: string }).calendar ?? 'gregory',
+    );
     return new Intl.DateTimeFormat(locale, options).format(time);
   }
 

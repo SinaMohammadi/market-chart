@@ -1,3 +1,4 @@
+import { CalendarDates } from '../time/calendar.js';
 import { sessionMarks } from './session-marks.js';
 import type { TradingSession } from '../time/session.js';
 import { EventEmitter } from '../events/emitter.js';
@@ -226,6 +227,8 @@ class ChartImpl implements ChartApi {
   private timeFormatter!: TimeFormatter;
   /** Rewrites ASCII digits into the locale's (`localization.localizeNumbers`), or null. */
   private digits: ((text: string) => string) | null = null;
+  /** Year/month boundaries of a non-Gregorian time-axis calendar (null: Gregorian). */
+  private calendarDates: CalendarDates | null = null;
   private readonly tickGenerator: TimeTickGenerator;
   private readonly textCache = new TextWidthCache();
   private _size: Size = { width: 0, height: 0 };
@@ -278,7 +281,7 @@ class ChartImpl implements ChartApi {
     );
     this._panes.push(new Pane(0, this._options.rightPriceScale, this._options.leftPriceScale));
     this.setupClock();
-    this.tickGenerator = new TimeTickGenerator(this.clock, this.timeFormatter);
+    this.tickGenerator = new TimeTickGenerator(this.clock, this.timeFormatter, this.calendarDates);
     this.scheduler = new FrameScheduler((mask) => this.renderFrame(mask));
     this.plugins = new PluginHost(
       this,
@@ -882,7 +885,7 @@ class ChartImpl implements ChartApi {
     }
     if (next.localization !== prev.localization) {
       this.setupClock();
-      this.tickGenerator.setClock(this.clock, this.timeFormatter);
+      this.tickGenerator.setClock(this.clock, this.timeFormatter, this.calendarDates);
       this.root.dir = next.localization.direction;
     }
     if (next.timeScale !== prev.timeScale) this._timeScale.applyOptions(next.timeScale);
@@ -928,18 +931,19 @@ class ChartImpl implements ChartApi {
   }
 
   private setupClock(): void {
-    const { timeZone, locale, localizeNumbers } = this._options.localization;
+    const { timeZone, locale, localizeNumbers, calendar } = this._options.localization;
     try {
       this.clock = new ZonedClock(timeZone);
+      this.calendarDates = calendar === 'gregory' ? null : new CalendarDates(calendar);
       this.digits = localizeNumbers ? createDigitLocalizer(locale) : null;
       this.timeFormatter = new TimeFormatter(
         this.clock,
-        axisLocale(locale, localizeNumbers),
+        axisLocale(locale, localizeNumbers, calendar),
         this.digits,
       );
     } catch (error) {
       throw new ChartError(
-        `invalid localization (timeZone "${timeZone}", locale "${locale}"): ${String(error)}`,
+        `invalid localization (timeZone "${timeZone}", locale "${locale}", calendar "${calendar}"): ${String(error)}`,
       );
     }
   }

@@ -132,3 +132,5 @@ export {
   resolveSessionTimeZone,
 } from './time/session.js';
 export type { SessionPeriod, SessionTimeZoneChoice, TradingSessionSpec } from './time/session.js';
+export { CALENDAR_SYSTEMS, CalendarDates } from './time/calendar.js';
+export type { CalendarDate, CalendarSystem } from './time/calendar.js';

@@ -67,7 +67,11 @@ function priceFormatter(ui: ChartUi, format: PriceFormat): (v: number) => string
 }
 
 function dateText(ui: ChartUi, time: number, base: Intl.DateTimeFormatOptions): string {
-  const options = { ...base, ...numerals(ui) };
+  const options = {
+    ...base,
+    ...numerals(ui),
+    calendar: ui.chart.options().localization.calendar,
+  };
   const zone = ui.chart.options().localization.timeZone;
   const timeZone = zone === 'local' ? undefined : zone;
   try {

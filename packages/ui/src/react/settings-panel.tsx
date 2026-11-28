@@ -354,6 +354,16 @@ export default function SettingsPanel({ ui, category, onCategory }: SettingsPane
               onChange={(localDigits) => ui.preferences.update({ localDigits })}
             />
             <Choice
+              label={t('calendar.label')}
+              value={prefs.calendar}
+              options={(['gregory', 'persian', 'islamic-umalqura', 'islamic-civil'] as const).map(
+                (c) => [c, t(`calendar.${c}`)] as const,
+              )}
+              onChange={(calendar) =>
+                ui.preferences.update({ calendar: calendar as typeof prefs.calendar })
+              }
+            />
+            <Choice
               label={t('session.timeZone')}
               value={prefs.sessionTimeZone}
               options={(['exchange', 'chart', 'local', 'application'] as const)

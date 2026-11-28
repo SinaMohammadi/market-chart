@@ -607,3 +607,32 @@ describe('reserved areas', () => {
     errors.mockRestore();
   });
 });
+
+describe('calendar preference', () => {
+  it('applies the calendar to the chart and to dates in the interface', () => {
+    ui = new ChartUi(chart);
+    const nowruz = Date.UTC(2024, 2, 20, 12);
+    // The default stays Gregorian, even for a language whose own default calendar is another one.
+    ui.preferences.update({ locale: 'fa' });
+    expect(chart.options().localization.calendar).toBe('gregory');
+    expect(
+      ui.i18n.formatDate(nowruz, { year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn' }),
+    ).toContain('2024');
+    ui.preferences.update({ calendar: 'persian' });
+    expect(chart.options().localization.calendar).toBe('persian');
+    expect(
+      ui.i18n.formatDate(nowruz, {
+        year: 'numeric',
+        timeZone: 'UTC',
+        numberingSystem: 'latn',
+        calendar: chart.options().localization.calendar,
+      } as Intl.DateTimeFormatOptions),
+    ).toContain('1403');
+    // Stored preferences with an unknown calendar fall back to Gregorian.
+    expect(
+      validateUiPreferences({ ...ui.preferences.get(), calendar: 'mayan' as never }).calendar,
+    ).toBe('gregory');
+    ui.preferences.update({ calendar: 'gregory' });
+    expect(chart.options().localization.calendar).toBe('gregory');
+  });
+});

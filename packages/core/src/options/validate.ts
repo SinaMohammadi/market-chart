@@ -1,3 +1,4 @@
+import { CALENDAR_SYSTEMS } from '../time/calendar.js';
 import { darkTheme } from '../theme/themes.js';
 import type { ChartTheme } from '../theme/themes.js';
 import { ChartError, isFiniteNumber } from '../utils/errors.js';
@@ -81,6 +82,7 @@ export function validateChartOptions(o: ChartOptions): ChartOptions {
   oneOf(o.localization.direction, new Set(['ltr', 'rtl']), 'localization.direction');
   if (typeof o.localization.localizeNumbers !== 'boolean')
     throw new ChartError('localization.localizeNumbers must be a boolean');
+  oneOf(o.localization.calendar, new Set(CALENDAR_SYSTEMS), 'localization.calendar');
   oneOf(o.crosshair.mode, CROSSHAIR_MODES, 'crosshair.mode');
   for (const [name, line] of [
     ['crosshair.vertLine', o.crosshair.vertLine],

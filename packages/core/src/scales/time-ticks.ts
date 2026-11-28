@@ -1,6 +1,7 @@
 import type { Timeline } from '../model/timeline.js';
 import type { TickGranularity, TimeFormatter } from '../time/time-format.js';
 import type { ZonedClock } from '../time/zoned-clock.js';
+import type { CalendarDates } from '../time/calendar.js';
 import type { TimeScale } from './time-scale.js';
 
 export interface TimeTick {
@@ -56,15 +57,23 @@ export class TimeTickGenerator {
   private computedVersion = -1;
   private clock: ZonedClock;
   private formatter: TimeFormatter;
+  /** Year and month boundaries in a non-Gregorian calendar (null: Gregorian). */
+  private calendar: CalendarDates | null;
 
-  constructor(clock: ZonedClock, formatter: TimeFormatter) {
+  constructor(clock: ZonedClock, formatter: TimeFormatter, calendar: CalendarDates | null = null) {
     this.clock = clock;
     this.formatter = formatter;
+    this.calendar = calendar;
   }
 
-  setClock(clock: ZonedClock, formatter: TimeFormatter): void {
+  setClock(
+    clock: ZonedClock,
+    formatter: TimeFormatter,
+    calendar: CalendarDates | null = null,
+  ): void {
     this.clock = clock;
     this.formatter = formatter;
+    this.calendar = calendar;
     this.computedVersion = -1;
   }
 
@@ -129,10 +138,19 @@ export class TimeTickGenerator {
   private computeWeight(timeline: Timeline, index: number): number {
     const time = timeline.timeAt(index)!;
     if (index === 0) return W_YEAR;
-    const prev = this.clock.parts(timeline.timeAt(index - 1)!);
+    const before = timeline.timeAt(index - 1)!;
+    const prev = this.clock.parts(before);
     const cur = this.clock.parts(time);
-    if (cur.year !== prev.year) return W_YEAR;
-    if (cur.month !== prev.month) return W_MONTH;
+    if (this.calendar) {
+      // Days change at the same midnight in every calendar; years and months do not.
+      const a = this.calendar.dateOf(this.clock.wallDate(before).getTime());
+      const b = this.calendar.dateOf(this.clock.wallDate(time).getTime());
+      if (b.year !== a.year) return W_YEAR;
+      if (b.month !== a.month) return W_MONTH;
+    } else {
+      if (cur.year !== prev.year) return W_YEAR;
+      if (cur.month !== prev.month) return W_MONTH;
+    }
     if (cur.day !== prev.day) return W_DAY;
     if (cur.hour !== prev.hour) {
       if (cur.hour % 12 === 0) return W_HOUR_12;

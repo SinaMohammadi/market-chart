@@ -1,4 +1,5 @@
-import type { SessionTimeZoneChoice } from '@market-chart/core';
+import { CALENDAR_SYSTEMS } from '@market-chart/core';
+import type { CalendarSystem, SessionTimeZoneChoice } from '@market-chart/core';
 import { EventEmitter } from '@market-chart/core';
 import type { Unsubscribe } from '@market-chart/core';
 import {
@@ -153,6 +154,8 @@ export interface UiPreferences {
    * chart's, this computer's or the application's (see `ChartUiOptions.applicationTimeZone`).
    */
   readonly sessionTimeZone: SessionTimeZoneChoice;
+  /** Calendar of the time axis and dates: Gregorian, Solar Hijri or Hijri (`localization.calendar`). */
+  readonly calendar: CalendarSystem;
   readonly theme: string | null;
   readonly density: Density;
   readonly header: { readonly visible: boolean };
@@ -217,6 +220,7 @@ export function defaultUiPreferences(overrides: UiPreferencesPatch = {}): UiPref
       numerals: 'native',
       localDigits: false,
       sessionTimeZone: 'exchange',
+      calendar: 'gregory',
       theme: null,
       density: 'comfortable',
       header: { visible: true },
@@ -366,6 +370,7 @@ export function validateUiPreferences(input: unknown): UiPreferences {
     direction: oneOf(p['direction'], ['auto', 'ltr', 'rtl'] as const, d.direction),
     numerals: oneOf(p['numerals'], ['native', 'latn'] as const, d.numerals),
     localDigits: typeof p['localDigits'] === 'boolean' ? p['localDigits'] : d.localDigits,
+    calendar: oneOf(p['calendar'], CALENDAR_SYSTEMS, d.calendar),
     sessionTimeZone: oneOf(
       p['sessionTimeZone'],
       ['exchange', 'chart', 'local', 'application'] as const,

@@ -3,21 +3,18 @@
  */
 
 /**
- * The `Intl` locale used for axis labels: always the Gregorian calendar (tick boundaries are Gregorian, so a
- * Solar Hijri or Hijri month name would label the wrong position) and, unless native digits are wanted,
+ * The `Intl` locale used for axis labels: the chart's calendar (Gregorian by default, whatever the language's
+ * own default is, since tick boundaries follow the chart's calendar) and, unless native digits are wanted,
  * Latin digits.
  */
-export function axisLocale(locale: string, nativeDigits: boolean): string {
+export function axisLocale(locale: string, nativeDigits: boolean, calendar = 'gregory'): string {
   const IntlLocale = (
     Intl as { Locale?: new (tag: string, options?: Record<string, string>) => object }
   ).Locale;
   if (!IntlLocale) return locale;
   try {
     return String(
-      new IntlLocale(
-        locale,
-        nativeDigits ? { calendar: 'gregory' } : { calendar: 'gregory', numberingSystem: 'latn' },
-      ),
+      new IntlLocale(locale, nativeDigits ? { calendar } : { calendar, numberingSystem: 'latn' }),
     );
   } catch {
     return locale;

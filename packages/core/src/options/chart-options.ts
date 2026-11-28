@@ -1,3 +1,4 @@
+import type { CalendarSystem } from '../time/calendar.js';
 import type { PriceScaleOptions } from '../scales/price-scale.js';
 import { defaultPriceScaleOptions } from '../scales/price-scale.js';
 import type { TimeScaleOptions } from '../scales/time-scale.js';
@@ -99,6 +100,12 @@ export interface ChartOptions {
     direction: 'ltr' | 'rtl';
     /** Use the locale's digits and decimal/group separators for prices and dates (e.g. Persian digits). */
     localizeNumbers: boolean;
+    /**
+     * Calendar of the time axis and crosshair dates: `gregory` (default, also for languages whose own default
+     * differs), `persian` (Solar Hijri), `islamic-umalqura` or `islamic-civil` (Hijri). Year and month ticks
+     * follow the calendar's boundaries.
+     */
+    calendar: CalendarSystem;
   };
   interaction: InteractionOptions;
   panes: {
@@ -138,6 +145,7 @@ export const defaultChartOptions: ChartOptions = {
     timeZone: 'UTC',
     direction: 'ltr',
     localizeNumbers: false,
+    calendar: 'gregory',
   },
   interaction: {
     dragScroll: true,

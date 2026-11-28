@@ -892,20 +892,28 @@ export class ChartUi {
 
   private applyChartLocale(): void {
     if (this.options.syncChartLocale === false || this.chart.destroyed) return;
-    const localizeNumbers = this.preferences.get().localDigits && this.i18n.numerals === 'native';
+    const preferences = this.preferences.get();
+    const localizeNumbers = preferences.localDigits && this.i18n.numerals === 'native';
     const current = this.chart.options().localization;
     if (
       current.locale !== this.i18n.formatLocale ||
       current.direction !== this.i18n.direction ||
-      current.localizeNumbers !== localizeNumbers
+      current.localizeNumbers !== localizeNumbers ||
+      current.calendar !== preferences.calendar
     ) {
-      this.chart.applyOptions({
-        localization: {
-          locale: this.i18n.formatLocale,
-          direction: this.i18n.direction,
-          localizeNumbers,
-        },
-      });
+      try {
+        this.chart.applyOptions({
+          localization: {
+            locale: this.i18n.formatLocale,
+            direction: this.i18n.direction,
+            localizeNumbers,
+            calendar: preferences.calendar,
+          },
+        });
+      } catch (error) {
+        // A calendar this runtime does not support: keep the chart as it is and say why.
+        this.reportError(error, 'calendar');
+      }
     }
   }
 

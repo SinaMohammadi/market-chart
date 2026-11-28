@@ -19,11 +19,16 @@ export function formatPrice(ctx: ActionContext, price: number, series?: SeriesAp
 }
 
 export function formatTime(ctx: ActionContext, time: number): string {
-  const timeZone = ctx.chart.options().localization.timeZone;
+  const { timeZone, calendar } = ctx.chart.options().localization;
   try {
-    return ctx.i18n.formatDate(time, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+    return ctx.i18n.formatDate(time, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone,
+      calendar,
+    });
   } catch {
-    return ctx.i18n.formatDate(time);
+    return ctx.i18n.formatDate(time, { dateStyle: 'medium', timeStyle: 'short', calendar });
   }
 }
 

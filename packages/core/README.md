@@ -53,6 +53,7 @@ Home/End and Esc. On touch devices, a long press shows the crosshair.
 chart.setLocale('fa-IR');   // axis dates and numbers (Gregorian calendar, localised month names)
 chart.setDirection('rtl');  // canvas text direction; price-line titles start at the right edge
 chart.applyOptions({ localization: { localizeNumbers: true } }); // Persian/Arabic digits on the axes
+chart.applyOptions({ localization: { calendar: 'persian' } }); // Solar Hijri dates; also islamic-umalqura, islamic-civil
 chart.on('localeChange', ({ locale }) => …);
 
 chart.on('contextMenu', (e) => {
