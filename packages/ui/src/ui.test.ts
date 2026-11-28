@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createMemoryStorage, StorageConflictError } from '@market-chart/persistence';
+import {
+  createMemoryStorage,
+  createSyncedStorage,
+  StorageConflictError,
+} from '@market-chart/persistence';
 import {
   ActionRegistry,
   ContextMenuController,
@@ -500,5 +504,41 @@ describe('utilities', () => {
     expect(timeframeLabel('60', i18n)).toBe('60 minutes');
     i18n.setLocale('fa');
     expect(timeframeLabel('1D', i18n)).toBe('۱ روز');
+  });
+});
+
+describe('preferences synced between devices', () => {
+  it('brings one device’s settings to another and merges concurrent changes', async () => {
+    const server = createMemoryStorage<UiPreferences>({ validate: validateUiPreferences });
+    const device = () => {
+      const storage = createSyncedStorage<UiPreferences>({
+        local: createMemoryStorage<UiPreferences>({ validate: validateUiPreferences }),
+        remote: server,
+      });
+      const store = new UiPreferencesStore({ storage, id: 'prefs', autoSave: false });
+      storage.on('change', () => void store.load());
+      return { storage, store };
+    };
+    const a = device();
+    const b = device();
+    a.store.update({ theme: 'dark' });
+    await a.store.save();
+    await a.storage.sync('prefs');
+    await b.store.load();
+    expect(b.store.get().theme).toBe('dark');
+    // Different settings changed on both devices at once: both survive.
+    a.store.update({ locale: 'fa' });
+    await a.store.save();
+    await a.storage.sync('prefs');
+    b.store.update({ density: 'compact' });
+    await b.store.save();
+    await b.storage.sync('prefs');
+    await vi.waitFor(() =>
+      expect(b.store.get()).toMatchObject({ locale: 'fa', density: 'compact' }),
+    );
+    await a.storage.sync('prefs');
+    await vi.waitFor(() =>
+      expect(a.store.get()).toMatchObject({ theme: 'dark', locale: 'fa', density: 'compact' }),
+    );
   });
 });

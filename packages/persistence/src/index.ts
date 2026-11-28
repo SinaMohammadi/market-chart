@@ -62,3 +62,12 @@ export {
   upsertWatchlist,
 } from './workspaces.js';
 export type { WorkspaceStoreOptions } from './workspaces.js';
+export { createSyncedStorage, mergeStates, validateSyncMeta } from './sync.js';
+export type {
+  MergeInput,
+  SyncMeta,
+  SyncStatus,
+  SyncedStorage,
+  SyncedStorageEvents,
+  SyncedStorageOptions,
+} from './sync.js';

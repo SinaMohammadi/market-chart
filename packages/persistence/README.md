@@ -77,6 +77,33 @@ With `BroadcastChannel` available (default `crossTab: true`), a save tells other
 A tab with real unsaved edits keeps them and emits `remoteChange`; its next save resolves the conflict with the
 configured strategy.
 
+## Syncing between devices
+
+```ts
+const storage = createSyncedStorage({
+  local: createLocalStorage({ prefix: 'app:' }), // or IndexedDB
+  remote: createRestStorage({ baseUrl: '/api/layouts' }),
+  meta: createLocalStorage({ prefix: 'app:sync:', validate: validateSyncMeta }),
+});
+const persistence = new ChartPersistence({ chart, storage, id: 'main' });
+storage.on('change', () => void persistence.load()); // another device changed it
+window.addEventListener('focus', () => void storage.sync());
+window.addEventListener('online', () => void storage.sync());
+```
+
+`createSyncedStorage` is a normal storage adapter, so `ChartPersistence`, `WorkspaceStore` and the UI preferences
+store use it unchanged:
+
+- **Local first.** Saves land on this device at once (and work offline), then go to the server in the background;
+  while the server is unreachable they wait (`pending()`, status `offline`) and are retried with backoff.
+- **Other devices.** Loading an id this device does not have fetches it from the server; `list()` shows both.
+  `sync()` and `pull(id)` fetch server changes: call them on focus, when back online or on an interval.
+- **Conflicts.** When both sides changed, they are merged three-way against the last synced state: a value
+  changed on one side is taken from that side, objects merge key by key, and where both changed the same value
+  the newer save wins (`mergeStates`; pass `merge` for your own rules). The result is saved on both sides and
+  `change` tells the application to reload. Keep `meta` in persistent storage, or a reload forgets the last
+  synced state (merges then fall back to "newer wins") and changes made offline before it.
+
 ## Workspaces
 
 ```ts
