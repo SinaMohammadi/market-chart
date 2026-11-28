@@ -48,7 +48,8 @@ settings) in English, Persian and Arabic with full right-to-left support.
 | [`@market-chart/react`](packages/react)                 | `<Chart>`, series components, hooks, provider, `<ChartLayout>`; `./ssr` → `<StaticChart>`                                                                                                                                                      |
 | [`@market-chart/indicators`](packages/indicators)       | 44 incremental indicators, chart manager; `./react` hooks                                                                                                                                                                                      |
 | [`@market-chart/drawing-tools`](packages/drawing-tools) | 42 drawing tools, selection, magnet, undo/redo, clipboard, serialisation; `./react` hooks                                                                                                                                                      |
-| [`@market-chart/charts`](packages/charts)               | Heikin-Ashi, Renko, Kagi, Point & Figure, Line Break, footprint, heatmap, volume/market profile                                                                                                                                                |
+| [`@market-chart/charts`](packages/charts)               | Heikin-Ashi, Renko, Kagi, Point & Figure, Line Break, footprint, heatmap, volume/market profile, compare symbols                                                                                                                               |
+| [`@market-chart/overview`](packages/overview)           | Market map (treemap), heat map grid, correlation matrix, order-book depth chart and sparklines, with RTL, local digits and keyboard and screen-reader access; `./react`                                                                        |
 | [`@market-chart/datafeed`](packages/datafeed)           | `Datafeed` contract; static, REST, WebSocket, SSE and synthetic adapters; CSV/JSON import; chart binding with realtime and history paging; `./react`                                                                                           |
 | [`@market-chart/persistence`](packages/persistence)     | Storage adapters (memory, Web Storage, IndexedDB, REST), versioned schemas, autosave, conflicts, cross-tab sync, workspaces; `./react`                                                                                                         |
 | [`@market-chart/i18n`](packages/i18n)                   | Typed translations: English, Persian, Arabic and custom languages, plurals, fallback, text direction, locale formatting                                                                                                                        |
@@ -56,7 +57,7 @@ settings) in English, Persian and Arabic with full right-to-left support.
 | [`@market-chart/trading`](packages/trading)             | Your orders, positions (TP/SL), alerts and markers drawn at their prices: drag to modify, cancel, context menus, object tree; display only (it never trades); `./react`                                                                        |
 | [`@market-chart/testing`](packages/testing)             | Deterministic **synthetic** datasets, tick simulator, canvas mock for tests                                                                                                                                                                    |
 | [`apps/docs`](apps/docs)                                | Documentation site: guides, live examples with their source, chart builder that generates code, reference generated from the packages (private)                                                                                                |
-| [`apps/playground`](apps/playground)                    | Vite app with 23 working examples, including the interface demos, a simulated trading page and a real-canvas performance page (private)                                                                                                        |
+| [`apps/playground`](apps/playground)                    | Vite app with 24 working examples, including the interface demos, a simulated trading page and a real-canvas performance page (private)                                                                                                        |
 | [`apps/nextjs`](apps/nextjs)                            | Next.js App Router example: server-rendered SVG, progressive and interactive charts (private)                                                                                                                                                  |
 
 ## Install
@@ -304,7 +305,8 @@ packages/
   react/           React bindings and SSR entry
   indicators/      indicator engine and built-ins
   drawing-tools/   drawing manager and tools
-  charts/          advanced chart types, profiles, order flow
+  charts/          advanced chart types, profiles, order flow, compare symbols
+  overview/        market map, heat map grid, correlation matrix, depth chart, sparklines
   datafeed/        datafeed contract, adapters, chart binding
   persistence/     storage adapters, schemas, autosave, workspaces
   i18n/            translations, plurals, direction, locale formatting

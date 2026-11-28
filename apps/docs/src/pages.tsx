@@ -19,7 +19,8 @@ export const PACKAGES = [
   ['react', 'React components, hooks, provider, layouts and SSR'],
   ['indicators', '44 incremental indicators and the chart manager'],
   ['drawing-tools', '42 drawing tools, selection, magnet, undo/redo'],
-  ['charts', 'Heikin-Ashi, Renko, Kagi, P&F, footprint, heatmap, profiles'],
+  ['charts', 'Heikin-Ashi, Renko, Kagi, P&F, footprint, heatmap, profiles, compare symbols'],
+  ['overview', 'Market map, heat map grid, correlation matrix, depth chart, sparklines'],
   ['datafeed', 'Datafeed contract, adapters, realtime and history paging'],
   ['persistence', 'Storage adapters, schemas, autosave, workspaces'],
   ['i18n', 'Translations, plurals, RTL and locale formatting'],
@@ -37,6 +38,7 @@ const readmes: Record<PackageName, () => Promise<string>> = {
   'drawing-tools': () =>
     import('../../../packages/drawing-tools/README.md?raw').then((m) => m.default),
   charts: () => import('../../../packages/charts/README.md?raw').then((m) => m.default),
+  overview: () => import('../../../packages/overview/README.md?raw').then((m) => m.default),
   datafeed: () => import('../../../packages/datafeed/README.md?raw').then((m) => m.default),
   persistence: () => import('../../../packages/persistence/README.md?raw').then((m) => m.default),
   i18n: () => import('../../../packages/i18n/README.md?raw').then((m) => m.default),

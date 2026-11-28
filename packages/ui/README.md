@@ -254,7 +254,8 @@ renders the same legend on its own. For the hovered bar, or the last bar when th
 - **open**, **high**, **low** and **close**, coloured by the bar's direction;
 - **change** from the previous bar, as an amount and a percentage;
 - **volume**, from the bar itself or from a separate volume histogram (`priceFormat: { type: 'volume' }`);
-- a row per **indicator** with its values in the output colours.
+- a row per **indicator** with its values in the output colours;
+- a row per **compared symbol** (with a `compare` capability that has `list`) with its value and a remove button.
 
 Indicator rows have buttons to hide the indicator, open its settings and remove it. A collapse button folds
 the indicator rows away. The main row has buttons to open Settings → Legend and price labels, and to hide the
@@ -277,6 +278,7 @@ const data = ui.legend(hoveredTime); // or ui.legend() for the last bar
 data.timeItems; // [{ key: 'date', text: 'Jan 21, 2024' }, …]
 data.items; // [{ key: 'open', label: 'O', text: '1506.65', value: 1506.65, trend: 'up' }, …]
 data.indicators; // [{ indicator, label: 'RSI 14 close', visible, items: [{ text: '62.10', color }] }]
+data.comparisons; // [{ symbol: 'SYN:ETHUSD', title, color, series, text: '2450.10', value: 2450.1 }]
 ```
 
 ## Price labels
@@ -434,7 +436,9 @@ explicit user action. The repository contains no broker code; all examples are s
   Escape keys, RTL, full screen on small screens.
 - Customisation: `limit`, `sort`, `groupOrder`, `favorites: false`, `recent: false`; custom row, empty and
   error views through `<ChartInterface symbolSearchViews={…}>`; `ui.symbols.open()` / `close()` from code.
-- Compare: with `compare.add`, the header's Compare button opens the same search in compare mode.
+- Compare: with `compare.add`, the header's Compare button opens the same search in compare mode. With
+  `list`, `remove` and `subscribe` as well, the legend lists the comparisons with a remove button;
+  `compareCapability()` from `@market-chart/charts` provides all four, drawing each symbol as percent change.
 - The existing `symbol` capability still works (as a plain select, or as the source of the search).
 
 ### Actions at a price (`priceActions(options)`)

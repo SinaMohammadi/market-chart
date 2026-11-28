@@ -38,6 +38,25 @@ export interface PriceTick {
   readonly y: number;
 }
 
+/**
+ * A read-only view of `scale` for a series whose prices are multiplied by `factor` before mapping (a rebased
+ * compare series). Every reader (painters, labels, hit tests, formatters) uses the view like the scale itself;
+ * state stays on the shared scale. Returns `scale` itself for a factor of 1 or an unusable factor.
+ */
+export function rebasedScale(scale: PriceScale, factor: number): PriceScale {
+  if (factor === 1 || !(factor > 0) || !Number.isFinite(factor)) return scale;
+  // The prototype chain gives the view the scale's state and every other method; only the four price
+  // conversions are replaced. Views are never mutated (no setHeight, setBase or range changes).
+  const view = Object.create(scale) as PriceScale;
+  Object.defineProperties(view, {
+    transform: { value: (price: number) => scale.transform(price * factor) },
+    untransform: { value: (value: number) => scale.untransform(value) / factor },
+    priceToCoordinate: { value: (price: number) => scale.priceToCoordinate(price * factor) },
+    coordinateToPrice: { value: (y: number) => scale.coordinateToPrice(y) / factor },
+  });
+  return view;
+}
+
 /** Transformed-space range. */
 interface Range {
   min: number;

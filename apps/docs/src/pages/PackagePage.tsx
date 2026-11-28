@@ -7,6 +7,13 @@ import { PACKAGES, readme } from '../pages';
 import type { PackageName } from '../pages';
 import { Link, useRoute } from '../site';
 import ChartTypes from '../demos/ChartTypes';
+import DepthSparklines from '../demos/DepthSparklines';
+import depthSparklinesSource from '../demos/DepthSparklines.tsx?raw';
+import MarketOverview from '../demos/MarketOverview';
+import marketOverviewSource from '../demos/MarketOverview.tsx?raw';
+import simulatedMarketSource from '../demos/simulated-market.ts?raw';
+import SymbolSearchModal from '../demos/SymbolSearchModal';
+import symbolSearchModalSource from '../demos/SymbolSearchModal.tsx?raw';
 import chartTypesSource from '../demos/ChartTypes.tsx?raw';
 import Drawings from '../demos/Drawings';
 import drawingsSource from '../demos/Drawings.tsx?raw';
@@ -52,6 +59,10 @@ const ENTRIES: Record<PackageName, readonly (readonly [string, Loader])[]> = {
     ['@market-chart/drawing-tools/react', () => import('@market-chart/drawing-tools/react')],
   ],
   charts: [['@market-chart/charts', () => import('@market-chart/charts')]],
+  overview: [
+    ['@market-chart/overview', () => import('@market-chart/overview')],
+    ['@market-chart/overview/react', () => import('@market-chart/overview/react')],
+  ],
   datafeed: [
     ['@market-chart/datafeed', () => import('@market-chart/datafeed')],
     ['@market-chart/datafeed/react', () => import('@market-chart/datafeed/react')],
@@ -131,9 +142,45 @@ const DEMOS: Partial<Record<PackageName, () => ReactNode>> = {
     </Example>
   ),
   charts: () => (
-    <Example title="Chart types" sources={[{ file: 'ChartTypes.tsx', code: chartTypesSource }]}>
-      <ChartTypes />
-    </Example>
+    <>
+      <Example title="Chart types" sources={[{ file: 'ChartTypes.tsx', code: chartTypesSource }]}>
+        <ChartTypes />
+      </Example>
+      <Example
+        title="Compare symbols (simulated)"
+        description="The compare button opens the symbol search; the chosen symbol is drawn as percent change from the first visible bar and listed in the legend with a remove button."
+        sources={[
+          { file: 'SymbolSearchModal.tsx', code: symbolSearchModalSource },
+          { file: 'simulated.ts', code: simulatedSource },
+          hook,
+        ]}
+      >
+        <SymbolSearchModal />
+      </Example>
+    </>
+  ),
+  overview: () => (
+    <>
+      <Example
+        title="Market map, heat map and correlation (simulated)"
+        description="Click a sector header to open it and Escape to go back; Tab into a view and use the arrow keys. Switch to Persian for the right-to-left layout."
+        sources={[
+          { file: 'MarketOverview.tsx', code: marketOverviewSource },
+          { file: 'simulated-market.ts', code: simulatedMarketSource },
+        ]}
+      >
+        <MarketOverview />
+      </Example>
+      <Example
+        title="Depth chart and sparklines (simulated)"
+        sources={[
+          { file: 'DepthSparklines.tsx', code: depthSparklinesSource },
+          { file: 'simulated-market.ts', code: simulatedMarketSource },
+        ]}
+      >
+        <DepthSparklines />
+      </Example>
+    </>
   ),
   datafeed: () => (
     <Example title="Realtime datafeed" sources={[{ file: 'Realtime.tsx', code: realtimeSource }]}>

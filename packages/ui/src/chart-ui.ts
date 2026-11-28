@@ -921,8 +921,9 @@ export class ChartUi {
   private watchCapabilities(): void {
     for (const off of this.capabilityOffs.splice(0)) off();
     const bump = (): void => this.bump();
-    const { drawings, indicators, session } = this._capabilities;
+    const { drawings, indicators, session, compare } = this._capabilities;
     if (session?.subscribe) this.capabilityOffs.push(session.subscribe(() => this.syncSession()));
+    if (compare?.subscribe) this.capabilityOffs.push(compare.subscribe(bump));
     if (drawings) {
       this.capabilityOffs.push(
         drawings.on('toolChange', bump),

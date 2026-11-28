@@ -128,12 +128,11 @@ export interface ChartUiCapabilities {
   readonly symbols?: SymbolSource;
   /**
    * Comparison series. `open` opens the application's own dialog; `add` lets the symbol search add the chosen
-   * symbol as a comparison (the search opens in compare mode).
+   * symbol as a comparison (the search opens in compare mode). With `list` the legend shows a row per compared
+   * symbol, with `remove` a button to remove it, and `subscribe` keeps the interface up to date.
+   * `compareCapability()` from `@market-chart/charts` provides all of them.
    */
-  readonly compare?: {
-    open?(): void;
-    add?(item: SymbolItem): void | Promise<void>;
-  };
+  readonly compare?: CompareCapability;
   /**
    * Order entry owned by the application (`orderTicket()` feature). The library never trades: it shows a
    * ticket and calls `submit` after an explicit user action.
@@ -161,6 +160,25 @@ export interface ChartUiCapabilities {
   readonly notify?: (message: string) => void;
   /** Element shown in fullscreen (default: the UI root or the chart element). */
   readonly fullscreenElement?: () => HTMLElement | null;
+}
+
+/** One compared symbol (see `ChartUiCapabilities.compare`). */
+export interface ComparedSymbol {
+  readonly symbol: string;
+  /** Legend text (default: the symbol). */
+  readonly title?: string;
+  readonly color?: string;
+  /** The comparison's series (its value at the hovered bar is shown). */
+  readonly series: SeriesApi;
+}
+
+export interface CompareCapability {
+  open?(): void;
+  add?(item: SymbolItem): void | Promise<void>;
+  list?(): readonly ComparedSymbol[];
+  remove?(symbol: string): void;
+  /** Called on every change of the list; returns an unsubscribe function. */
+  subscribe?(listener: () => void): () => void;
 }
 
 export type CapabilityName = keyof ChartUiCapabilities;

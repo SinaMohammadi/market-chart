@@ -44,6 +44,15 @@ chart.on('crosshairMove', (e) => {
 chart.applyOptions({ interaction: { kineticScroll: { mouse: true }, keyboard: true } });
 ```
 
+For **compare symbols**, a series with `rebase: true` on a percentage or indexed scale is measured from its own
+first visible value instead of the scale's first series, so another instrument starts at 0 % with the main one
+(`createCompare` in `@market-chart/charts` does this for you). Other modes ignore the option.
+
+```ts
+chart.priceScale('right').applyOptions({ mode: 'percentage' });
+chart.addSeries('line', { rebase: true, title: 'SYN:ETHUSD' }).setData(ethCloses);
+```
+
 Pane separators can be dragged to resize panes (`paneResize` event). With focus, the chart accepts ←/→, ↑/↓, +/−,
 Home/End and Esc. On touch devices, a long press shows the crosshair.
 
@@ -142,6 +151,13 @@ Everything a plugin registers is removed with `chart.removePlugin(id)` or `chart
   unit of `precision`) and noise-free rounding to it.
 - `safeText(value, maxLength?)`: application text for canvas or UI labels, without control or bidi-override
   characters and bounded in length.
+
+## Canvas helpers for other views
+
+Views without a time axis (`@market-chart/overview`) draw with the same building blocks as the chart:
+`canvas2dBackend.createSurface(container, layer)` (a canvas sized for the device pixel ratio), `FrameScheduler`
+(coalesces redraws into one per animation frame; `flush()` draws now), `parseColor`, `contrastText` (black or
+white text for a background) and `fontString`.
 
 ## Entry points
 

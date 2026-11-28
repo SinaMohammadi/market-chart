@@ -33,6 +33,9 @@
     },
     {
       "path": "packages/trading"
+    },
+    {
+      "path": "packages/overview"
     }
   ]
 }

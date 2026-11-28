@@ -86,3 +86,13 @@ export type {
   MarketStructureHandle,
   MarketStructureLayerOptions,
 } from './market-structure-layer.js';
+export { COMPARE_COLORS, compareCapability, createCompare } from './compare.js';
+export type {
+  CompareCapability,
+  CompareController,
+  CompareData,
+  CompareEvents,
+  CompareItem,
+  CompareItemOptions,
+  CompareOptions,
+} from './compare.js';

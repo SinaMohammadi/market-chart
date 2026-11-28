@@ -122,6 +122,39 @@ export function ChartLegend({ ui, className }: ChartLegendProps) {
           </button>
         </span>
       </div>
+      {data.comparisons.map((row) => (
+        <div key={row.symbol} className="mc-ui-legend-row mc-ui-legend-compare">
+          <span
+            className="mc-ui-legend-swatch"
+            aria-hidden="true"
+            style={row.color ? { background: row.color } : undefined}
+          />
+          <span className="mc-ui-legend-name">{row.title}</span>
+          {row.text ? (
+            <span className="mc-ui-legend-value" data-key="compare">
+              <span
+                className="mc-ui-legend-num"
+                style={row.color ? { color: row.color } : undefined}
+              >
+                {row.text}
+              </span>
+            </span>
+          ) : null}
+          {ui.capabilities.compare?.remove ? (
+            <span className="mc-ui-legend-actions">
+              <button
+                type="button"
+                className="mc-ui-btn mc-ui-legend-btn"
+                aria-label={`${t('legend.removeComparison')}: ${row.title}`}
+                title={t('legend.removeComparison')}
+                onClick={() => ui.capabilities.compare?.remove?.(row.symbol)}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </span>
+          ) : null}
+        </div>
+      ))}
       {data.indicators.length ? (
         <>
           {collapsed

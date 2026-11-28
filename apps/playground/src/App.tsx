@@ -15,6 +15,7 @@ import { UiIntegratedExample } from './examples/UiIntegrated';
 import { DrawingsExample } from './examples/Drawings';
 import { LayoutsExample } from './examples/Layouts';
 import { OrderFlowExample } from './examples/OrderFlow';
+import { OverviewExample } from './examples/Overview';
 import { PersistenceExample } from './examples/Persistence';
 import { IndicatorsExample } from './examples/Indicators';
 import { LargeDataExample } from './examples/LargeData';
@@ -131,6 +132,13 @@ const examples: Example[] = [
     description:
       'Volume profiles (visible, session, fixed range), market profile (TPO), footprint with delta and CVD from trades, a liquidity heatmap from order books, and market structure (BOS/CHoCH, order blocks, fair value gaps, equal highs/lows).',
     component: OrderFlowExample,
+  },
+  {
+    id: 'overview',
+    title: 'Market overview & compare',
+    description:
+      'SIMULATED market: market map (treemap with sector drill-down), heat map grid of sectors, correlation matrix, a live depth chart and sparklines from @market-chart/overview, in English, Persian or Arabic; and compare symbols on a price chart (percent from the first visible bar).',
+    component: OverviewExample,
   },
   {
     id: 'drawings',

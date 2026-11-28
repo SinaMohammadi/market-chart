@@ -18,6 +18,7 @@ export const alias = [
   { find: '@market-chart/persistence/react', replacement: src('persistence/src/react/index.ts') },
   { find: '@market-chart/ui/react', replacement: src('ui/src/react/index.ts') },
   { find: '@market-chart/trading/react', replacement: src('trading/src/react/index.ts') },
+  { find: '@market-chart/overview/react', replacement: src('overview/src/react/index.ts') },
   ...[
     'core',
     'testing',
@@ -30,6 +31,7 @@ export const alias = [
     'i18n',
     'ui',
     'trading',
+    'overview',
   ].map((name) => ({
     find: new RegExp(`^@market-chart/${name}$`),
     replacement: src(`${name}/src/index.ts`),

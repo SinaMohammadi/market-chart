@@ -1,0 +1,83 @@
+{
+  "name": "@market-chart/overview",
+  "version": "0.3.0",
+  "description": "Market overview views for @market-chart: market map (treemap), heat map grid, correlation matrix, order-book depth chart and sparklines, with themes, right-to-left layout, local digits and keyboard and screen-reader access.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SinaMohammadi/market-chart.git",
+    "directory": "packages/overview"
+  },
+  "homepage": "https://github.com/SinaMohammadi/market-chart/tree/main/packages/overview#readme",
+  "bugs": {
+    "url": "https://github.com/SinaMohammadi/market-chart/issues"
+  },
+  "keywords": [
+    "chart",
+    "charting",
+    "financial-chart",
+    "market-map",
+    "treemap",
+    "heatmap",
+    "correlation-matrix",
+    "depth-chart",
+    "sparkline",
+    "canvas",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js",
+      "require": "./dist/react.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run --project overview"
+  },
+  "dependencies": {
+    "@market-chart/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@market-chart/i18n": "workspace:*",
+    "@market-chart/react": "workspace:*",
+    "@market-chart/testing": "workspace:*"
+  },
+  "peerDependencies": {
+    "@market-chart/i18n": "workspace:>=0.1.0 <1.0.0",
+    "@market-chart/react": "workspace:>=0.1.0 <1.0.0",
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@market-chart/i18n": {
+      "optional": true
+    },
+    "@market-chart/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

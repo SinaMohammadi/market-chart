@@ -383,6 +383,50 @@ describe('legend and price markers', () => {
     expect(item(hovered.items, 'open').value).toBe(bars[50]!.open);
   });
 
+  it('lists compared symbols with their values and follows the comparison list', () => {
+    // SIMULATED comparison: a rebased line next to the main candles.
+    const series = chart.addSeries('line', { rebase: true, color: '#f5a623', title: 'Ether' });
+    series.setData(bars.map((b) => ({ time: b.time, value: b.close * 20 })));
+    let items = [{ symbol: 'ETHUSD', title: 'Ether', color: '#f5a623', series }];
+    const listeners = new Set<() => void>();
+    const compare = {
+      add: vi.fn(),
+      list: () => items,
+      remove: vi.fn((symbol: string) => {
+        items = items.filter((i) => i.symbol !== symbol);
+        listeners.forEach((l) => l());
+      }),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    ui = new ChartUi(chart, { capabilities: { indicators, compare } });
+    const last = bars[bars.length - 1]!;
+    let data = ui.legend();
+    expect(data.series).toBe(candles);
+    expect(data.comparisons).toEqual([
+      {
+        symbol: 'ETHUSD',
+        title: 'Ether',
+        color: '#f5a623',
+        series,
+        text: (last.close * 20).toFixed(2),
+        value: last.close * 20,
+      },
+    ]);
+    expect(ui.legend(bars[10]!.time).comparisons[0]!.value).toBeCloseTo(bars[10]!.close * 20, 8);
+    const version = ui.version;
+    compare.remove('ETHUSD');
+    expect(ui.version).toBeGreaterThan(version);
+    data = ui.legend();
+    expect(data.comparisons).toEqual([]);
+    // Without the legend field for indicators the comparisons still show: they are part of the price view.
+    ui.preferences.update({ legend: { fields: { indicators: false } } });
+    items = [{ symbol: 'ETHUSD', title: 'Ether', color: '#f5a623', series }];
+    expect(ui.legend().comparisons).toHaveLength(1);
+  });
+
   it('follows the legend preferences and the language', () => {
     ui = new ChartUi(chart, { capabilities: { indicators } });
     ui.preferences.update({ legend: { fields: { timestamp: true, open: false, date: false } } });

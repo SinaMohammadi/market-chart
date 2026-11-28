@@ -100,6 +100,16 @@ export default defineConfig({
       {
         resolve: { alias },
         test: {
+          name: 'overview',
+          root: './packages/overview',
+          // View and React tests opt into jsdom with a file comment.
+          environment: 'node',
+          include: ['src/**/*.test.{ts,tsx}'],
+        },
+      },
+      {
+        resolve: { alias },
+        test: {
           // Cross-package SSR checks: imports in plain Node, server rendering, hydration (jsdom per file).
           name: 'ssr',
           root: './tests',

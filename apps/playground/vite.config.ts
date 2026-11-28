@@ -40,6 +40,11 @@ export default defineConfig({
         replacement: pkg('trading/src/react/index.ts'),
       },
       { find: /^@market-chart\/trading$/, replacement: pkg('trading/src/index.ts') },
+      {
+        find: /^@market-chart\/overview\/react$/,
+        replacement: pkg('overview/src/react/index.ts'),
+      },
+      { find: /^@market-chart\/overview$/, replacement: pkg('overview/src/index.ts') },
     ],
   },
 });

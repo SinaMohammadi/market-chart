@@ -34,7 +34,7 @@ export {
 } from './layout.js';
 export type { HeaderLayout, ToolbarGroup, ToolbarItem, ToolbarLocation } from './layout.js';
 export { legendData } from './legend.js';
-export type { LegendData, LegendIndicatorRow, LegendItem } from './legend.js';
+export type { LegendComparisonRow, LegendData, LegendIndicatorRow, LegendItem } from './legend.js';
 export { PriceMarkers, previousPoint } from './markers.js';
 export type { MarkerValues } from './markers.js';
 export {
@@ -102,6 +102,8 @@ export type {
   ActionLocation,
   CapabilityName,
   ChartUiCapabilities,
+  CompareCapability,
+  ComparedSymbol,
   SessionCapability,
   ReservedArea,
   Choice,

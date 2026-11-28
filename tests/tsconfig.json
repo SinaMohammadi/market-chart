@@ -24,7 +24,9 @@
       "@market-chart/ui": ["../packages/ui/src/index.ts"],
       "@market-chart/ui/react": ["../packages/ui/src/react/index.ts"],
       "@market-chart/trading": ["../packages/trading/src/index.ts"],
-      "@market-chart/trading/react": ["../packages/trading/src/react/index.ts"]
+      "@market-chart/trading/react": ["../packages/trading/src/react/index.ts"],
+      "@market-chart/overview": ["../packages/overview/src/index.ts"],
+      "@market-chart/overview/react": ["../packages/overview/src/react/index.ts"]
     }
   },
   "include": ["."]

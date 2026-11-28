@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ColumnStore, VALUE_FIELDS } from '../model/column-store.js';
 import { Timeline } from '../model/timeline.js';
 import { niceStep } from './nice-number.js';
-import { PriceScale, defaultPriceScaleOptions } from './price-scale.js';
+import { PriceScale, defaultPriceScaleOptions, rebasedScale } from './price-scale.js';
 import type { PriceScaleOptions } from './price-scale.js';
 import { TimeScale, defaultTimeScaleOptions } from './time-scale.js';
 import type { TimeScaleOptions } from './time-scale.js';
@@ -236,5 +236,38 @@ describe('niceStep', () => {
     expect(niceStep(3)).toBe(5);
     expect(niceStep(7)).toBe(10);
     expect(niceStep(0.03)).toBeCloseTo(0.05, 12);
+  });
+});
+
+describe('rebasedScale', () => {
+  const scale = () => {
+    const s = new PriceScale('right', { ...defaultPriceScaleOptions, mode: 'percentage' });
+    s.setHeight(100);
+    s.setBase(100);
+    s.setTransformedRange(-10, 10);
+    return s;
+  };
+
+  it('maps prices multiplied by the factor and reads them back', () => {
+    const base = scale();
+    const view = rebasedScale(base, 0.05);
+    // 2000 * 0.05 = 100 (0 %); 2200 * 0.05 = 110 (+10 %).
+    expect(view.priceToCoordinate(2000)).toBeCloseTo(base.priceToCoordinate(100), 9);
+    expect(view.priceToCoordinate(2200)).toBeCloseTo(base.priceToCoordinate(110), 9);
+    expect(view.coordinateToPrice(base.priceToCoordinate(110))).toBeCloseTo(2200, 9);
+    expect(view.transform(2200)).toBeCloseTo(10, 9);
+    expect(view.untransform(10)).toBeCloseTo(2200, 9);
+    // State is shared with the scale.
+    expect(view.height).toBe(100);
+    expect(view.mode).toBe('percentage');
+    expect(view.isEmpty).toBe(false);
+    base.setHeight(200);
+    expect(view.height).toBe(200);
+  });
+
+  it('returns the scale itself for a factor of 1 or an unusable factor', () => {
+    const base = scale();
+    for (const factor of [1, 0, -2, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(rebasedScale(base, factor)).toBe(base);
   });
 });

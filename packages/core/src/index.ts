@@ -134,3 +134,11 @@ export {
 export type { SessionPeriod, SessionTimeZoneChoice, TradingSessionSpec } from './time/session.js';
 export { CALENDAR_SYSTEMS, CalendarDates } from './time/calendar.js';
 export type { CalendarDate, CalendarSystem } from './time/calendar.js';
+
+// Canvas helpers for views without a time axis (`@market-chart/overview`): the same surfaces, frame
+// scheduling and colour handling as the chart.
+export { canvas2dBackend } from './render/canvas2d-backend.js';
+export type { Canvas2DSurface, RenderSurface, SurfaceLayer } from './render/backend.js';
+export { FrameScheduler } from './render/scheduler.js';
+export { contrastText, parseColor } from './render/color.js';
+export { fontString } from './render/draw-utils.js';

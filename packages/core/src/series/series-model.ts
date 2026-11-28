@@ -24,6 +24,11 @@ export class SeriesModel<T extends SeriesType = SeriesType> {
   private _customFormatter: PriceFormatterFn | null = null;
   /** Horizontal lines attached to this series (see `SeriesApi.createPriceLine`). */
   readonly priceLines: PriceLineEntry[] = [];
+  /**
+   * Factor applied to this series' prices before its scale maps them (options `rebase`): the scale's base
+   * divided by this series' own first visible value. 1 when not rebased. Set by the chart on every layout.
+   */
+  rebaseFactor = 1;
 
   constructor(
     id: string,

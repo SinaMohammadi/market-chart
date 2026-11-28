@@ -45,6 +45,7 @@ packages/
   ui/             @market-chart/ui             action registry, context menus, header/sidebar, settings, preferences;
                                                optional symbol search, price actions, order ticket; "./react"
   trading/        @market-chart/trading        app orders, positions, alerts, markers drawn at prices (display only); "./react"
+  overview/       @market-chart/overview       market map, heat map grid, correlation matrix, depth chart, sparklines; "./react"
 apps/
   playground/     Vite app with working examples
   docs/           documentation site: guides, live examples, builder, generated reference
@@ -67,6 +68,7 @@ contains empty placeholder packages that look finished.
                      drawing-tools / indicators as optional peers; react only in "./react")
 react → i18n (provider and hooks)
 trading → core (runtime); ui, i18n, react only as optional peers (types, and "./react")
+overview → core (runtime); i18n, react only as optional peers (types, and "./react")
 testing → core (dev-only for every package)
 ```
 
@@ -489,7 +491,35 @@ Generic and additive only: `layoutLabels` is exported (and generic over the labe
 exported so `ui` and `trading` share them. Hit-testing and dragging use the existing plugin input-handler
 API; no engine behaviour changed.
 
-## 14. Technical decisions
+## 14. Views without a time axis (`@market-chart/overview`)
+
+Market overview views show many symbols at once, and the depth chart and sparklines have no time axis either,
+so they do not use the chart engine's panes and scales. They share its building blocks instead:
+
+- **Canvas.** Core exports `canvas2dBackend` (pixel-ratio-aware surfaces), `FrameScheduler` (one redraw per
+  frame, `flush()` for tests), `parseColor`, `contrastText` and `fontString`. Each view has a data layer and an
+  overlay layer for hover and focus outlines, like the chart.
+- **One base class.** `CanvasView` owns sizing (fixed or `ResizeObserver`), theme, language, digits and direction,
+  pointer and keyboard navigation, the tooltip, the live region and the hidden table. Subclasses implement
+  `layout`, `paint`, `describe`, `tooltipLines` and `table`, and call `ready()` at the end of their constructor
+  (subclass fields do not exist while the base constructor runs).
+- **Pure layout and data.** `squarify`, `gridLayout`, `correlationMatrix`, `depthLevels` and `sparklinePoints` take
+  plain data and return plain data, so they are tested without a DOM and can run on a server or in a worker.
+- **Right to left.** The market map, heat map and correlation matrix lay out left to right and mirror the
+  rectangles; keyboard navigation is geometric (by position on screen), so arrows stay correct when mirrored.
+  The depth chart is a price plot and, like the charts, is not mirrored.
+- **Accessibility.** One focusable element per view (not one per tile, which would make a 500-tile map 500 tab
+  stops); a polite live region announces the focused item; a visually hidden table offers the data to
+  browsing screen readers; canvases are `aria-hidden`. Sparklines are `role="img"` with their trend in the label
+  and never take focus.
+
+Compare symbols stay in the chart: the core series option `rebase` (percentage and indexed scales) multiplies a
+series' prices by the scale base over its own first visible value, through a read-only view of the shared price
+scale (`rebasedScale`), so painters, labels, hit tests and the series API need no changes. `createCompare`
+(charts) manages the series and the scale mode; the interface's `compare` capability gained `list`, `remove` and
+`subscribe` for the legend rows.
+
+## 15. Technical decisions
 
 | Decision           | Choice                    | Why                                                                                                    |
 | ------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -504,7 +534,7 @@ API; no engine behaviour changed.
 
 ---
 
-## 15. Roadmap
+## 16. Roadmap
 
 | Milestone                     | Scope                                                                                                                                                                                                                                                                         | Status  |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -518,4 +548,5 @@ API; no engine behaviour changed.
 | Interface and languages       | i18n package (en, fa, ar, custom languages, plurals, RTL, locale formatting), chart locale/direction API, context-menu event and target-aware menus, unified action registry, configurable header and sidebar, settings UI, persisted preferences, legend, documentation site | done    |
 | Security review               | findings SEC-01 to SEC-43, `SECURITY.md`, shared network and text helpers                                                                                                                                                                                                     | done    |
 | Symbols and trading interface | optional symbol selection (dropdown, search dialog, custom), price actions, order ticket, `@market-chart/trading` (orders, positions, alerts, markers)                                                                                                                        | done    |
+| Market overview and compare   | `@market-chart/overview` (market map, heat map grid, correlation matrix, depth chart, sparklines), compare symbols (core `rebase`, charts `createCompare`, legend rows)                                                                                                       | done    |
 | Release automation            | CI running tests, build and benchmarks; changesets release workflow with npm provenance; visual regression tests (Playwright)                                                                                                                                                 | planned |

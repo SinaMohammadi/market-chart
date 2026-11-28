@@ -1,4 +1,4 @@
-import { createDigitLocalizer, createPriceFormatter } from '@market-chart/core';
+import { createDigitLocalizer, createPriceFormatter, safeText } from '@market-chart/core';
 import type { PriceFormat, SeriesApi } from '@market-chart/core';
 import type { IndicatorHandle } from '@market-chart/indicators';
 import type { ChartUi } from './chart-ui.js';
@@ -26,6 +26,17 @@ export interface LegendIndicatorRow {
   readonly items: readonly LegendItem[];
 }
 
+/** One compared symbol in the legend (see `ChartUiCapabilities.compare`). */
+export interface LegendComparisonRow {
+  readonly symbol: string;
+  readonly title: string;
+  readonly color: string | undefined;
+  readonly series: SeriesApi;
+  /** Value at the shown time, formatted like the series' prices; empty without a value there. */
+  readonly text: string;
+  readonly value: number | null;
+}
+
 export interface LegendData {
   /** Bar time shown (hovered bar, or the last bar when the crosshair is away), or null without data. */
   readonly time: number | null;
@@ -39,6 +50,8 @@ export interface LegendData {
   /** OHLC, change and volume items (each one only when enabled and available). */
   readonly items: readonly LegendItem[];
   readonly indicators: readonly LegendIndicatorRow[];
+  /** Compared symbols, in the order they were added. */
+  readonly comparisons: readonly LegendComparisonRow[];
 }
 
 type Point = Readonly<Record<string, number>>;
@@ -107,6 +120,7 @@ export function legendData(ui: ChartUi, hoveredTime: number | null = null): Lege
     timeItems: [],
     items: [],
     indicators: [],
+    comparisons: [],
   };
   if (!series || time === null) return empty;
 
@@ -225,5 +239,19 @@ export function legendData(ui: ChartUi, hoveredTime: number | null = null): Lege
       });
     }
   }
-  return { ...empty, timeItems, items, indicators: rows };
+  const comparisons: LegendComparisonRow[] = [];
+  for (const c of ui.capabilities.compare?.list?.() ?? []) {
+    const p = c.series.dataAt(time) as Point | undefined;
+    const v = p ? (p['value'] ?? p['close']) : undefined;
+    const value = typeof v === 'number' && !Number.isNaN(v) ? v : null;
+    comparisons.push({
+      symbol: c.symbol,
+      title: safeText(c.title || c.symbol, 64),
+      color: c.color ?? colorOf(c.series),
+      series: c.series,
+      text: value === null ? '' : priceFormatter(ui, c.series.options().priceFormat)(value),
+      value,
+    });
+  }
+  return { ...empty, timeItems, items, indicators: rows, comparisons };
 }

@@ -1069,3 +1069,38 @@ p.demo-note {
   border-color: var(--accent);
   color: #fff;
 }
+.demo-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .demo-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.demo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.demo-table caption {
+  text-align: start;
+  color: var(--muted);
+  padding-bottom: 6px;
+}
+.demo-table th,
+.demo-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: middle;
+}
+.demo-table td[data-trend='up'] {
+  color: #089981;
+}
+.demo-table td[data-trend='down'] {
+  color: #f23645;
+}

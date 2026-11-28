@@ -16,6 +16,7 @@
     "@market-chart/drawing-tools": "workspace:*",
     "@market-chart/i18n": "workspace:*",
     "@market-chart/indicators": "workspace:*",
+    "@market-chart/overview": "workspace:*",
     "@market-chart/persistence": "workspace:*",
     "@market-chart/react": "workspace:*",
     "@market-chart/testing": "workspace:*",

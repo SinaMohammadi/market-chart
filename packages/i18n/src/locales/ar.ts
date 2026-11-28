@@ -434,6 +434,7 @@ export const ar: Record<TranslationKey, Message> = {
   'legend.field.change': 'التغير',
   'legend.field.volume': 'حجم التداول',
   'legend.field.indicators': 'قيم المؤشرات',
+  'legend.removeComparison': 'إزالة المقارنة',
   'markers.high': 'أعلى',
   'markers.low': 'أدنى',
   'markers.previousClose': 'الإغلاق السابق',

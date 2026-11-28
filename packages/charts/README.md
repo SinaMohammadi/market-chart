@@ -23,6 +23,38 @@ test or run in a worker; renderers plug into the core's custom-series API.
 Renko, Kagi, Point & Figure and Line Break don't depend on time. Each brick, column or line takes the time of the
 bar that formed it, plus 1 ms when one bar forms several, so times stay strictly increasing.
 
+## Compare symbols
+
+Other symbols drawn over the main series as percent change from the first visible bar, so their performance can
+be compared whatever their prices:
+
+```ts
+import { compareCapability, createCompare } from '@market-chart/charts';
+
+const compare = createCompare(chart); // the first comparison switches the price scale to percentage
+compare.add('SYN:ETHUSD', ethBars); // bars (by their closes) or { time, value } points
+compare.update('SYN:ETHUSD', latestBar); // realtime
+compare.remove('SYN:ETHUSD'); // the last removal restores the previous scale mode
+compare.on('change', ({ items }) => console.log(items.map((i) => i.symbol)));
+```
+
+Each comparison is a line series with the core option `rebase: true`: on a percentage (or indexed) scale it is
+measured from its own first visible value, so every symbol starts at 0 % and the lines follow scrolling and
+zooming. Colours come from `COMPARE_COLORS` (or `colors`); `maxItems` (default 10) bounds the list; titles are
+cleaned with `safeText`. Removing a comparison's series from the chart also removes it from the list.
+
+With `@market-chart/ui`, `compareCapability` connects it to the header's "Compare symbol" button: the symbol
+search opens in compare mode, `load` fetches the chosen symbol's bars, and the legend lists each comparison
+with its value and a remove button.
+
+```ts
+ui.setCapabilities({
+  compare: compareCapability(compare, (symbol) => api.bars(symbol, interval)),
+});
+```
+
+A symbol without data rejects, so the interface shows an error instead of an empty line.
+
 ## Profiles
 
 ```ts

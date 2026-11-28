@@ -5,8 +5,10 @@ import type { ActionContext, SubmenuItem } from '../types.js';
 /** The chart's first series (the main price series in typical layouts). */
 export function mainSeries(ctx: ActionContext): SeriesApi | undefined {
   const indicators = ctx.capabilities.indicators;
+  const compared = new Set(ctx.capabilities.compare?.list?.().map((c) => c.series));
   return (
-    ctx.chart.series().find((s) => !indicators?.indicatorForSeries(s)) ?? ctx.chart.series()[0]
+    ctx.chart.series().find((s) => !indicators?.indicatorForSeries(s) && !compared.has(s)) ??
+    ctx.chart.series()[0]
   );
 }
 

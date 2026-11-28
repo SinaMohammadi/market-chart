@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ChartApi } from '@market-chart/core';
+import type { ChartApi, SeriesApi } from '@market-chart/core';
 import { CandlestickSeries, Chart, ChartProvider } from '@market-chart/react';
 import { DrawingManager } from '@market-chart/drawing-tools';
 import { IndicatorManager } from '@market-chart/indicators';
@@ -355,6 +355,63 @@ describe('legend and object tree', () => {
     );
     expect(legend()).toBeNull();
     expect(preferences.get().legend.visible).toBe(false);
+  });
+
+  it('shows a row per compared symbol with a remove button', async () => {
+    // SIMULATED comparison data; the capability is what `compareCapability()` provides.
+    const listeners = new Set<() => void>();
+    let items: { symbol: string; title: string; color: string; series: SeriesApi }[] = [];
+    const compare = {
+      add: () => undefined,
+      list: () => items,
+      remove: (symbol: string) => {
+        const item = items.find((i) => i.symbol === symbol);
+        if (item) current.chart!.removeSeries(item.series);
+        items = items.filter((i) => i !== item);
+        listeners.forEach((l) => l());
+      },
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+    function CompareApp() {
+      const [chart, setChart] = useState<ChartApi | null>(null);
+      const ui = useChartUi(chart, { capabilities: { compare } });
+      current = { chart, ui };
+      return (
+        <ChartProvider>
+          <ChartInterface ui={ui} height={420}>
+            <Chart ref={setChart} options={{ autoSize: false, width: 700, height: 360 }}>
+              <CandlestickSeries data={bars} />
+            </Chart>
+          </ChartInterface>
+        </ChartProvider>
+      );
+    }
+    await mount(<CompareApp />);
+    await act(async () => {
+      const series = current.chart!.addSeries('line', { rebase: true, color: '#7e57c2' });
+      series.setData(bars.map((b) => ({ time: b.time, value: b.close * 3 })));
+      items = [{ symbol: 'SYN:B', title: 'Synthetic B', color: '#7e57c2', series }];
+      listeners.forEach((l) => l());
+    });
+    await flush();
+    const row = () => container.querySelector<HTMLElement>('.mc-ui-legend-compare');
+    expect(row()).not.toBeNull();
+    expect(row()!.textContent).toContain('Synthetic B');
+    expect(row()!.textContent).toContain((bars[bars.length - 1]!.close * 3).toFixed(2));
+    expect(row()!.querySelector<HTMLElement>('.mc-ui-legend-swatch')!.style.background).toBe(
+      'rgb(126, 87, 194)',
+    );
+    await act(async () =>
+      row()!
+        .querySelector<HTMLButtonElement>('[aria-label="Remove comparison: Synthetic B"]')!
+        .click(),
+    );
+    await flush();
+    expect(row()).toBeNull();
+    expect(current.chart!.series()).toHaveLength(1);
   });
 
   it('lists series, indicators and price labels in the object tree', async () => {

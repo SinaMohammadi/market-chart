@@ -384,6 +384,7 @@ export const fa: Record<TranslationKey, Message> = {
   'legend.field.change': 'تغییر',
   'legend.field.volume': 'حجم',
   'legend.field.indicators': 'مقادیر اندیکاتورها',
+  'legend.removeComparison': 'حذف مقایسه',
   'markers.high': 'سقف',
   'markers.low': 'کف',
   'markers.previousClose': 'بسته قبلی',

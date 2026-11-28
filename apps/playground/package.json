@@ -20,7 +20,8 @@
     "@market-chart/datafeed": "workspace:*",
     "@market-chart/persistence": "workspace:*",
     "@market-chart/i18n": "workspace:*",
-    "@market-chart/ui": "workspace:*"
+    "@market-chart/ui": "workspace:*",
+    "@market-chart/overview": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.1.13",

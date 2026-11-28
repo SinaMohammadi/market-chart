@@ -30,6 +30,7 @@ import { canvas2dBackend } from '../render/canvas2d-backend.js';
 import { TextWidthCache, fontString } from '../render/draw-utils.js';
 import { FrameScheduler, Invalidate } from '../render/scheduler.js';
 import type { InvalidateMask } from '../render/scheduler.js';
+import { rebasedScale } from '../scales/price-scale.js';
 import type { PriceScale, PriceScaleOptions } from '../scales/price-scale.js';
 import type { TimeScaleOptions } from '../scales/time-scale.js';
 import { TimeScale } from '../scales/time-scale.js';
@@ -760,7 +761,8 @@ class ChartImpl implements ChartApi {
 
   scaleOf(model: SeriesModel): PriceScale {
     this.assertSeries(model);
-    return this._panes[model.options.pane]!.scale(model.options.priceScaleId);
+    const scale = this._panes[model.options.pane]!.scale(model.options.priceScaleId);
+    return rebasedScale(scale, model.rebaseFactor);
   }
 
   // ───────────────────────────── lifecycle internals ─────────────────────────────
@@ -1180,22 +1182,32 @@ class ChartImpl implements ChartApi {
       let min = Infinity;
       let max = -Infinity;
       let base: number | null = null;
+      const rebasing = scale.mode === 'percentage' || scale.mode === 'indexed';
       if (visible) {
         for (const model of pane.series) {
           if (model.options.priceScaleId !== scale.id || !model.options.visible) continue;
           const range = model.localRange(this.timeline, visible.from, visible.to, 0);
           if (!range) continue;
-          base ??= model.firstValueIn(range.from, range.to);
+          const first = model.firstValueIn(range.from, range.to);
+          base ??= first;
+          // A rebased series is scaled so that its first visible value lands on the scale's base.
+          const factor =
+            rebasing && model.options.rebase && base !== null && first !== null && first !== 0
+              ? base / first
+              : 1;
+          model.rebaseFactor = factor > 0 && Number.isFinite(factor) ? factor : 1;
+          const k = model.rebaseFactor;
           if (!model.options.autoscale) continue;
           const extremes = model.autoscale(range.from, range.to);
           if (extremes) {
-            if (extremes.min < min) min = extremes.min;
-            if (extremes.max > max) max = extremes.max;
+            if (extremes.min * k < min) min = extremes.min * k;
+            if (extremes.max * k > max) max = extremes.max * k;
           }
           for (const line of model.priceLines) {
             if (!line.options.autoscale) continue;
-            if (line.options.price < min) min = line.options.price;
-            if (line.options.price > max) max = line.options.price;
+            const price = line.options.price * k;
+            if (price < min) min = price;
+            if (price > max) max = price;
           }
         }
       }
@@ -1204,7 +1216,7 @@ class ChartImpl implements ChartApi {
     }
 
     const series: SeriesFrame[] = pane.series.map((model) => {
-      const scale = pane.scale(model.options.priceScaleId);
+      const scale = rebasedScale(pane.scale(model.options.priceScaleId), model.rebaseFactor);
       return {
         model,
         scale,

@@ -399,6 +399,7 @@ export const en = {
   'legend.field.change': 'Change',
   'legend.field.volume': 'Volume',
   'legend.field.indicators': 'Indicator values',
+  'legend.removeComparison': 'Remove comparison',
   'markers.high': 'High',
   'markers.low': 'Low',
   'markers.previousClose': 'Prev close',

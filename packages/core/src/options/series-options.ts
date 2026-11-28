@@ -23,6 +23,12 @@ export interface BaseSeriesOptions {
   priceLineStyle: LineStyle;
   /** Include this series when auto-scaling its price scale. */
   autoscale: boolean;
+  /**
+   * Percentage and indexed scales only: measure this series from its own first visible value instead of the
+   * scale's first series, so a compared symbol starts at 0 % (or 100) with the main one. Other modes ignore
+   * it. Off by default, so overlays of the same symbol (moving averages) share the main series' base.
+   */
+  rebase: boolean;
 }
 
 export interface CandlestickSeriesOptions extends BaseSeriesOptions {
@@ -118,6 +124,7 @@ const baseDefaults: BaseSeriesOptions = {
   priceLineWidth: 1,
   priceLineStyle: 'dashed',
   autoscale: true,
+  rebase: false,
 };
 
 /** Default options for a series type, with colours taken from the theme. */

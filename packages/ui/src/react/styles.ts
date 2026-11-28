@@ -104,6 +104,7 @@ export const UI_CSS = `
 .mc-ui-legend-row[data-hidden] { opacity: .55; }
 .mc-ui-legend-title { font-weight: 600; font-size: 13px; }
 .mc-ui-legend-name { color: var(--mc-ui-muted); }
+.mc-ui-legend-swatch { inline-size: 10px; block-size: 3px; border-radius: 2px; background: currentColor; flex: none; }
 .mc-ui-legend-value { display: inline-flex; gap: 3px; white-space: nowrap; }
 .mc-ui-legend-key { color: var(--mc-ui-muted); }
 .mc-ui-legend-num { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }

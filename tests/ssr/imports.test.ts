@@ -74,6 +74,8 @@ const ENTRIES = [
   '@market-chart/ui/react',
   '@market-chart/trading',
   '@market-chart/trading/react',
+  '@market-chart/overview',
+  '@market-chart/overview/react',
 ];
 
 describe('server-safe imports', () => {
