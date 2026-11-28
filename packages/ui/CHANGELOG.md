@@ -1,5 +1,25 @@
 # @market-chart/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- b76afce: Alerts manager: `alertsManager()` adds an Alerts panel listing the application's alerts with their status and trigger time, filters, and edit, pause/resume and remove. The `alerts` capability can now also offer `list`, `subscribe`, `update` and `remove` (`create` alone keeps working). `createLocalAlerts()` is an in-memory implementation that checks prices (crossing, crossing up/down, above, below, expiry, one-shot triggers) for applications without an alerts backend. `parseLocalNumber` (parses Latin, Persian and Arabic digits) is exported; `parseTicketNumber` stays as an alias. Texts in English, Persian and Arabic.
+- b7b6cfe: Non-Gregorian calendars: `localization.calendar` (`gregory` by default, `persian` for Solar Hijri, `islamic-umalqura` or `islamic-civil` for Hijri) sets the calendar of the time axis and crosshair dates, with year and month ticks at the calendar's own boundaries (a Persian month starts around the 21st of a Gregorian one). The UI has a Calendar setting (Language) that also applies to legend and panel dates; `i18n.formatDate` takes a `calendar` option and stays Gregorian by default, also for languages whose own default differs. Calendar dates come from `Intl`; a runtime without the calendar gets a clear error.
+
+### Patch Changes
+
+- Updated dependencies [b76afce]
+- Updated dependencies [b7b6cfe]
+- Updated dependencies [dd84b32]
+- Updated dependencies [e4a2d33]
+- Updated dependencies [13adcaf]
+- Updated dependencies [8643f4d]
+- Updated dependencies [b70d3dc]
+  - @market-chart/i18n@0.3.0
+  - @market-chart/core@0.3.0
+  - @market-chart/persistence@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

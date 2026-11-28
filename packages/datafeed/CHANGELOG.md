@@ -1,5 +1,13 @@
 # @market-chart/datafeed
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [b7b6cfe]
+- Updated dependencies [13adcaf]
+  - @market-chart/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

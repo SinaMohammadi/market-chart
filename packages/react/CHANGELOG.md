@@ -1,5 +1,18 @@
 # @market-chart/react
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies [b76afce]
+- Updated dependencies [b7b6cfe]
+- Updated dependencies [dd84b32]
+- Updated dependencies [e4a2d33]
+- Updated dependencies [13adcaf]
+- Updated dependencies [8643f4d]
+  - @market-chart/i18n@0.3.0
+  - @market-chart/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

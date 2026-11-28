@@ -1,5 +1,18 @@
 # @market-chart/indicators
 
+## 0.3.0
+
+### Minor Changes
+
+- dd84b32: Cumulative Volume Delta as a regular indicator (`cvd`), with the running CVD as a line and each bar's delta as a histogram. It resets every trading day (with a session), week or month, or never. With trade data it is exact: `IndicatorManager.setVolumeDelta(source)` and, from `@market-chart/charts`, `volumeDeltaFromTrades(trades, { interval })` (also takes live trades) or `volumeDeltaFromFootprint(bars)`. Without trade data it is estimated from each bar (`method: 'auto'` or `'range'`, or `'direction'`); `method: 'trades'` shows only bars with trade data. Names in English, Persian and Arabic.
+- 13adcaf: Indicators in a Web Worker: `serveIndicators(self)` in the application's worker script and `createIndicatorWorker(worker).compute(type, bars, { params, session, volumeDelta, signal })` on the page, with the same result as `computeIndicator`. Bars go as typed-array columns and results come back as transferred typed arrays; requests are validated in the worker; custom indicators through `serveIndicators(self, { registry })`. `TradingSession.toSpec()` returns a session's plain description.
+
+### Patch Changes
+
+- Updated dependencies [b7b6cfe]
+- Updated dependencies [13adcaf]
+  - @market-chart/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

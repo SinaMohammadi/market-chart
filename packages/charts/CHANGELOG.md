@@ -1,5 +1,18 @@
 # @market-chart/charts
 
+## 0.3.0
+
+### Minor Changes
+
+- dd84b32: Cumulative Volume Delta as a regular indicator (`cvd`), with the running CVD as a line and each bar's delta as a histogram. It resets every trading day (with a session), week or month, or never. With trade data it is exact: `IndicatorManager.setVolumeDelta(source)` and, from `@market-chart/charts`, `volumeDeltaFromTrades(trades, { interval })` (also takes live trades) or `volumeDeltaFromFootprint(bars)`. Without trade data it is estimated from each bar (`method: 'auto'` or `'range'`, or `'direction'`); `method: 'trades'` shows only bars with trade data. Names in English, Persian and Arabic.
+- ccf0fbf: Market structure from candles, without look-ahead: `computeMarketStructure(bars)` finds swings, breaks of structure (BOS) and changes of character (CHoCH), order blocks (until a close goes through), fair value gaps (until filled) and equal highs/lows (until swept). `addMarketStructure(chart, series, options)` draws them as zones, lines and labels, recomputes when the data changes, shows the latest `maxZones` active items of each kind and analyses the latest `lookback` bars. Label texts can be translated.
+
+### Patch Changes
+
+- Updated dependencies [b7b6cfe]
+- Updated dependencies [13adcaf]
+  - @market-chart/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

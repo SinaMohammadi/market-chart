@@ -138,20 +138,30 @@ describe('TradingSession', () => {
       { hours: '1700-1600:12345', timeZone: 'America/Chicago' },
       { hours: '0000-0300,2200-2400', timeZone: 'Europe/London' },
     ]) {
-      const cached = createTradingSession(spec);
       // Every 7 minutes around both 2024 changes (March and October/November).
+      const times: number[] = [];
       for (const [start, end] of [
         ['2024-03-06T00:00:00Z', '2024-03-15T00:00:00Z'],
         ['2024-10-24T00:00:00Z', '2024-11-07T00:00:00Z'],
-      ] as const) {
-        for (let t = Date.parse(start); t < Date.parse(end); t += 7 * 60_000) {
-          const fresh = createTradingSession(spec);
-          expect(cached.sessionDay(t), `${spec.timeZone} ${new Date(t).toISOString()}`).toBe(
-            fresh.sessionDay(t),
-          );
-          expect(cached.isOpen(t)).toBe(createTradingSession(spec).isOpen(t));
-        }
+      ] as const)
+        for (let t = Date.parse(start); t < Date.parse(end); t += 7 * 60_000) times.push(t);
+      // In time order the interval cache answers almost every call; in a shuffled order it can almost
+      // never, so the second session computes nearly every answer from scratch.
+      const inOrder = createTradingSession(spec);
+      const expected = new Map(times.map((t) => [t, [inOrder.sessionDay(t), inOrder.isOpen(t)]]));
+      const shuffled = [...times];
+      let seed = 7;
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+        const j = seed % (i + 1);
+        [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
       }
+      const scratch = createTradingSession(spec);
+      const wrong = shuffled.filter((t) => {
+        const [day, open] = expected.get(t)!;
+        return scratch.sessionDay(t) !== day || scratch.isOpen(t) !== open;
+      });
+      expect(wrong.map((t) => `${spec.timeZone} ${new Date(t).toISOString()}`)).toEqual([]);
     }
   });
 
