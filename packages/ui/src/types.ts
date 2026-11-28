@@ -1,3 +1,4 @@
+import type { AlertsCapability } from './alerts.js';
 import type { ChartUi } from './chart-ui.js';
 import type {
   ChartApi,
@@ -138,10 +139,11 @@ export interface ChartUiCapabilities {
    * ticket and calls `submit` after an explicit user action.
    */
   readonly trading?: TradingCapability;
-  readonly alerts?: {
-    create(input: { price: number; time: number | null; series?: SeriesApi }): void;
-    open?(): void;
-  };
+  /**
+   * The application's alerts: `create` for the "Create alert" actions; `list`, `subscribe`, `update` and
+   * `remove` for the alerts manager panel (`alertsManager()`). `createLocalAlerts()` is a ready-made one.
+   */
+  readonly alerts?: AlertsCapability;
   readonly inspect?: (target: ContextTarget) => void;
   /** Saves the layout (e.g. `ChartPersistence.save`). */
   readonly saveLayout?: () => void | Promise<void>;

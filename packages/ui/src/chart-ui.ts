@@ -32,6 +32,7 @@ import type {
 import type { SymbolSearch } from './symbols.js';
 import type { PriceActions } from './price-actions.js';
 import type { OrderTicket } from './order-ticket.js';
+import type { AlertsManager } from './alerts.js';
 import type {
   ActionContext,
   ActionLocation,
@@ -85,6 +86,7 @@ interface FeatureSlots {
   symbols: SymbolSearch | null;
   priceActions: PriceActions | null;
   orderTicket: OrderTicket | null;
+  alerts: AlertsManager | null;
 }
 
 export interface ChartUiEvents {
@@ -125,7 +127,12 @@ export class ChartUi {
   private _version = 0;
   private destroyed = false;
   private capabilityOffs: Unsubscribe[] = [];
-  private readonly slots: FeatureSlots = { symbols: null, priceActions: null, orderTicket: null };
+  private readonly slots: FeatureSlots = {
+    symbols: null,
+    priceActions: null,
+    orderTicket: null,
+    alerts: null,
+  };
   private readonly features = new Map<string, () => void>();
   private readonly resolvers: TargetResolver[] = [];
   private readonly reservedProviders: ((pane: number) => readonly ReservedArea[])[] = [];
@@ -366,6 +373,11 @@ export class ChartUi {
     return this.slots.orderTicket;
   }
 
+  /** Alerts manager, when the `alertsManager()` feature is installed. */
+  get alerts(): AlertsManager | null {
+    return this.slots.alerts;
+  }
+
   /**
    * Used by features to publish their controller, keyboard handler and price resolution. Returns the removal.
    * Applications use `use(feature)` instead.
@@ -374,11 +386,12 @@ export class ChartUi {
     readonly symbols?: SymbolSearch;
     readonly priceActions?: PriceActions;
     readonly orderTicket?: OrderTicket;
+    readonly alerts?: AlertsManager;
     readonly keyHandler?: KeyHandler;
     readonly priceContext?: (target: ContextTarget) => PriceContext | null;
   }): Unsubscribe {
     const offs: Unsubscribe[] = [];
-    for (const slot of ['symbols', 'priceActions', 'orderTicket'] as const) {
+    for (const slot of ['symbols', 'priceActions', 'orderTicket', 'alerts'] as const) {
       const value = input[slot];
       if (!value) continue;
       if (this.slots[slot]) throw new UiError(`"${slot}" is already provided`);

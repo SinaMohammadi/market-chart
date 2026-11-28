@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CandlestickSeries, Chart, ChartProvider } from '@market-chart/react';
 import type { OhlcBar } from '@market-chart/core';
 import { HOUR, generateBars } from '@market-chart/testing';
 import type { PriceMarker, TradingOrder, TradingPosition } from '@market-chart/trading';
 import { TradingOverlay } from '@market-chart/trading/react';
-import { UiPreferencesStore, orderTicket, priceActions, symbolSearch } from '@market-chart/ui';
+import {
+  UiPreferencesStore,
+  alertsManager,
+  createLocalAlerts,
+  orderTicket,
+  priceActions,
+  symbolSearch,
+} from '@market-chart/ui';
 import type {
   OrderTicketSubmission,
   SymbolItem,
@@ -69,7 +76,12 @@ async function search(query: string, { signal, limit, group }: SymbolSearchReque
     limit,
   );
 }
-const features = [symbolSearch({ mode: 'both' }), priceActions({ shortcuts: true }), orderTicket()];
+const features = [
+  symbolSearch({ mode: 'both' }),
+  priceActions({ shortcuts: true }),
+  orderTicket(),
+  alertsManager(),
+];
 let nextId = 1;
 const round = (p: number) => Math.round(p * 100) / 100;
 
@@ -120,12 +132,32 @@ function Inner() {
   const [markers] = useState<PriceMarker[]>([
     { id: 'liq', price: round(last * 0.85), label: 'Liquidation', color: '#e040fb' },
   ]);
-  const [alerts, setAlerts] = useState<{ id: string; price: number }[]>([]);
+  // Alerts live in a local store (no backend): the Alerts panel lists and edits them, the overlay draws the
+  // active ones, and a simulated price below makes them fire.
+  const notify = useRef<(message: string) => void>(() => undefined);
+  const localAlerts = useMemo(
+    () =>
+      createLocalAlerts({
+        onTrigger: (a) =>
+          notify.current(`Alert at ${a.price.toFixed(2)} triggered (simulated price)`),
+      }),
+    [],
+  );
+  const activeAlerts = () =>
+    localAlerts
+      .list()
+      .filter((a) => a.status === 'active')
+      .map((a) => ({ id: a.id, price: a.price }));
+  const [alerts, setAlerts] = useState(activeAlerts);
+  useEffect(() => localAlerts.subscribe(() => setAlerts(activeAlerts())), [localAlerts]);
   const [stress, setStress] = useState(false);
 
   // Realtime: P&L text and statuses change every 500 ms (with 1,000 orders in stress mode).
   useEffect(() => {
+    let tick = 0;
     const timer = setInterval(() => {
+      // A simulated price swinging ±1.5 % around the last close, checked against the alerts.
+      localAlerts.check(round(last * (1 + 0.015 * Math.sin(tick++ / 6))));
       setPosition((p) => {
         const v = round((Math.random() - 0.4) * 50);
         return { ...p, pnl: `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`, pnlValue: v };
@@ -185,14 +217,12 @@ function Inner() {
     () => ({
       symbols: { value: () => symbol, set: setSymbol, search, groups: GROUPS },
       trading: { submit, allowSkipConfirmation: true, simulatedLabel: SIMULATED },
-      alerts: {
-        create: ({ price }: { price: number }) =>
-          setAlerts((a) => [...a, { id: `AL-${nextId++}`, price }]),
-      },
+      alerts: localAlerts,
     }),
     [symbol],
   );
   const { setChart, ui } = useDemoChart({ preferences, features, extra });
+  notify.current = (message) => ui?.notify(message);
   const positions = useMemo(() => [position], [position]);
 
   return (
@@ -220,14 +250,13 @@ function Inner() {
                   setOrders((l) => l.map((o) => (o.id === info.id ? { ...o, price } : o)));
                 else if (info.kind === 'position')
                   setPosition((p) => ({ ...p, [info.part]: price }));
-                else if (info.kind === 'alert')
-                  setAlerts((l) => l.map((a) => (a.id === info.id ? { ...a, price } : a)));
+                else if (info.kind === 'alert') localAlerts.update(info.id, { price });
                 return true;
               }}
               onCancel={async (_object, info) => {
                 await wait(300);
                 if (info.kind === 'order') setOrders((l) => l.filter((o) => o.id !== info.id));
-                else if (info.kind === 'alert') setAlerts((l) => l.filter((a) => a.id !== info.id));
+                else if (info.kind === 'alert') localAlerts.remove(info.id);
                 else if (info.kind === 'position')
                   setPosition((p) => ({ ...p, [info.part]: null }));
               }}

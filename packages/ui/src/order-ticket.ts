@@ -13,7 +13,7 @@ import type {
   TicketValues,
   TradingCapability,
 } from './types.js';
-import { safeText } from './util.js';
+import { safeText, parseLocalNumber } from './util.js';
 
 export type OrderTicketStatus = 'idle' | 'confirming' | 'submitting' | 'accepted' | 'rejected';
 
@@ -89,31 +89,8 @@ export function defaultTicketFields(trading: TradingCapability): TicketField[] {
   ];
 }
 
-const DIGITS: Readonly<Record<string, string>> = (() => {
-  const map: Record<string, string> = {};
-  for (let i = 0; i < 10; i++) {
-    map[String.fromCharCode(0x06f0 + i)] = String(i); // Persian
-    map[String.fromCharCode(0x0660 + i)] = String(i); // Arabic-Indic
-  }
-  map[String.fromCharCode(0x066b)] = '.'; // Arabic decimal separator
-  map[String.fromCharCode(0x066c)] = ''; // Arabic thousands separator
-  map[String.fromCharCode(0x2212)] = '-'; // minus sign
-  return map;
-})();
-
-/**
- * Parses a number typed in any of the supported scripts (Latin, Persian or Arabic-Indic digits, Arabic
- * decimal separator, Unicode minus). Thousands separators (",", "_", spaces) are ignored. NaN when invalid.
- */
-export function parseTicketNumber(input: string | number | null | undefined): number {
-  if (typeof input === 'number') return input;
-  if (input === null || input === undefined) return Number.NaN;
-  let text = '';
-  for (const ch of String(input)) text += DIGITS[ch] ?? ch;
-  text = text.replace(/[\s,_]/g, '');
-  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(text)) return Number.NaN;
-  return Number(text);
-}
+/** Parses typed numbers in Latin, Persian or Arabic-Indic digits (see `parseLocalNumber`). */
+export const parseTicketNumber = parseLocalNumber;
 
 /** Validates ticket values; returns messages (translation keys or text) by field id. */
 export function validateTicket(

@@ -476,6 +476,27 @@ so a double-click on "Review order" cannot send. Numbers can be typed with Persi
 - Preferences version 3 adds `symbols`, `trade` and `extensions` (per-package JSON, validated by its owner,
   at most 16 KB each). Older preferences migrate automatically.
 
+## Alerts manager
+
+```ts
+const alerts = createLocalAlerts({ onTrigger: (a) => ui.notify(`Alert at ${a.price} triggered`) });
+const ui = createChartUi(chart, { features: [alertsManager()], capabilities: { alerts } });
+socket.on('price', (price) => alerts.check(price)); // only with createLocalAlerts
+```
+
+`alertsManager()` adds an Alerts panel (sidebar "Alerts") with the application's alerts: filters (all, active,
+triggered), each alert's condition, price, message and status (active, paused, triggered with its time,
+expired), and edit (price in any digits, condition, message), pause/resume and remove (after a confirmation).
+It works with any `alerts` capability that has `list` (plus `subscribe`, `update`, `remove` for live updates
+and editing); with only `create`, the panel says the application does not list its alerts there. Application
+texts are shown as plain text.
+
+`createLocalAlerts()` is a ready-made in-memory capability for applications without an alerts backend (and for
+demos): `check(price)` fires alerts once (crossing, crossing up or down, above, below), expires them, and
+calls `onTrigger`. Alerts never place trades. To draw them with `@market-chart/trading`, pass the active ones
+to the overlay's `alerts` and route its drag and × to `update` and `remove` (see the playground's trading
+page).
+
 ## SSR
 
 Both entries can be imported on the server. `@market-chart/ui/react` is marked `'use client'`. The

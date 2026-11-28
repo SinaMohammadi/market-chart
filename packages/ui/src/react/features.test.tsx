@@ -9,6 +9,7 @@ import { CandlestickSeries, Chart, ChartProvider } from '@market-chart/react';
 import { HOUR, generateBars, installCanvasMock } from '@market-chart/testing';
 import type { ChartUi } from '../chart-ui.js';
 import type { ChartUiFeature } from '../extensions.js';
+import { alertsManager, createLocalAlerts } from '../alerts.js';
 import { orderTicket } from '../order-ticket.js';
 import { priceActions } from '../price-actions.js';
 import { symbolSearch } from '../symbols.js';
@@ -495,5 +496,80 @@ describe('session time zone setting', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(ui.preferences.get().sessionTimeZone).toBe('local');
+  });
+});
+
+describe('alerts manager panel', () => {
+  const persian = (text: string) =>
+    text.replace(/[0-9.]/g, (c) =>
+      c === '.' ? String.fromCharCode(0x066b) : String.fromCharCode(0x06f0 + Number(c)),
+    );
+
+  it('lists, filters, edits (any digits), pauses, resumes and removes alerts', async () => {
+    const local = createLocalAlerts({ now: () => 1_700_000_000_000 });
+    local.create({ price: 100, time: null });
+    local.create({ price: 90, time: null });
+    local.update(local.list()[1]!.id, { status: 'triggered', message: '<b>Support</b>' });
+    const ui = await mount({ alerts: local }, [alertsManager()]);
+    expect(ui.alerts).not.toBeNull();
+    await act(async () => ui.capabilities.panels!['alerts']!.toggle());
+    await settle(2);
+    const panel = () =>
+      container.querySelector<HTMLElement>('[role="region"][aria-label="Alerts"]')!;
+    const tabs = () => [...panel().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(tabs().map((b) => b.textContent)).toEqual(['All (2)', 'Active (1)', 'Triggered (1)']);
+    // Active first; application text shown as text.
+    const rows = () => [...panel().querySelectorAll<HTMLElement>('.mc-ui-alert')];
+    expect(rows().map((r) => r.dataset['status'])).toEqual(['active', 'triggered']);
+    expect(rows()[1]!.textContent).toContain('<b>Support</b>');
+    await act(async () => tabs()[2]!.click());
+    expect(rows()).toHaveLength(1);
+    await act(async () => tabs()[0]!.click());
+    // Edit: a price typed with Persian digits and decimal separator.
+    const button = (label: string) =>
+      panel().querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
+    await act(async () => button('Edit alert: Crossing 100').click());
+    const price = panel().querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+    await type(price, persian('101.5'));
+    const condition = panel().querySelector<HTMLSelectElement>('form select')!;
+    await act(async () => {
+      condition.value = 'above';
+      condition.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => panel().querySelector<HTMLFormElement>('form')!.requestSubmit());
+    await settle(1);
+    expect(local.list()[0]).toMatchObject({ price: 101.5, condition: 'above' });
+    // An invalid price is refused with a message.
+    await act(async () => button('Edit alert: Above 101.5').click());
+    await type(panel().querySelector<HTMLInputElement>('input[inputmode="decimal"]')!, 'abc');
+    await act(async () => panel().querySelector<HTMLFormElement>('form')!.requestSubmit());
+    expect(panel().querySelector('[role="alert"]')!.textContent).toBe('Enter a valid price');
+    await act(async () =>
+      [...panel().querySelectorAll<HTMLButtonElement>('form button')].at(-1)!.click(),
+    );
+    // Pause and resume.
+    await act(async () => button('Pause: Above 101.5').click());
+    expect(local.list()[0]!.status).toBe('paused');
+    await act(async () => button('Resume: Above 101.5').click());
+    expect(local.list()[0]!.status).toBe('active');
+    // Remove only after the confirmation.
+    await act(async () => button('Remove: Crossing 90').click());
+    expect(local.list()).toHaveLength(2);
+    const confirm = panel().querySelector<HTMLElement>(
+      '[role="group"][aria-label="Remove this alert?"]',
+    )!;
+    await act(async () => confirm.querySelector<HTMLButtonElement>('.mc-ui-danger')!.click());
+    await settle(1);
+    expect(local.list().map((a) => a.price)).toEqual([101.5]);
+  });
+
+  it('says so when the application only creates alerts', async () => {
+    const ui = await mount({ alerts: { create: () => undefined } }, [alertsManager()]);
+    await act(async () => ui.capabilities.panels!['alerts']!.toggle());
+    await settle(2);
+    expect(container.querySelector('[role="region"][aria-label="Alerts"]')!.textContent).toContain(
+      'does not list its alerts',
+    );
+    expect(ui.alerts!.available).toBe(false);
   });
 });

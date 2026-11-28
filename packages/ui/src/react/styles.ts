@@ -155,6 +155,18 @@ export const UI_CSS = `
 .mc-ui-price-btn { position: absolute; z-index: 4; width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 4px; background: var(--mc-ui-bg); border: 1px solid var(--mc-ui-border); color: var(--mc-ui-fg); transform: translateY(-50%); }
 .mc-ui-price-btn:hover { background: var(--mc-ui-accent) !important; color: #fff; border-color: var(--mc-ui-accent); }
 .mc-ui-price-btn .mc-ui-icon { width: 14px; height: 14px; }
+.mc-ui-danger { background: var(--mc-ui-danger) !important; color: #fff !important; }
+.mc-ui-alert-filters { display: flex; gap: 2px; margin-block-end: 6px; flex-wrap: wrap; }
+.mc-ui-alert-filters .mc-ui-btn[aria-selected="true"] { background: var(--mc-ui-active); color: var(--mc-ui-accent); }
+.mc-ui-alert { display: grid; gap: 4px; padding: 6px 4px; border-block-end: 1px solid var(--mc-ui-border); }
+.mc-ui-alert-main { display: flex; align-items: center; gap: 6px; }
+.mc-ui-alert-main .mc-ui-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.mc-ui-alert-message { color: var(--mc-ui-muted); overflow-wrap: anywhere; }
+.mc-ui-alert-actions { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.mc-ui-alert-form { display: grid; gap: 4px; }
+.mc-ui-alert-form label { color: var(--mc-ui-muted); font-size: 11px; }
+.mc-ui-alert[data-status="triggered"] .mc-ui-badge { background: var(--mc-ui-danger); color: #fff; }
+.mc-ui-alert[data-status="paused"] .mc-ui-badge, .mc-ui-alert[data-status="expired"] .mc-ui-badge { background: var(--mc-ui-hover); color: var(--mc-ui-muted); }
 .mc-ui-ticket { display: grid; gap: 10px; padding: 12px 16px; overflow-y: auto; }
 .mc-ui-ticket-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .mc-ui-ticket-sides .mc-ui-btn { border: 1px solid var(--mc-ui-border); }

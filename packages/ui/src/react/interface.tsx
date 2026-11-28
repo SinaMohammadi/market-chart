@@ -25,6 +25,9 @@ const PriceActionButton = lazy(() =>
 const OrderTicketDialog = lazy(() =>
   import('./trade.js').then((m) => ({ default: m.OrderTicketDialog })),
 );
+const AlertsPanel = lazy(() =>
+  import('./alerts-panel.js').then((m) => ({ default: m.AlertsPanel })),
+);
 
 export interface ChartInterfaceProps {
   readonly ui: ChartUi | null;
@@ -113,6 +116,15 @@ export function ChartInterface({
                 toggle: () => setPanel((p) => (p === 'dataWindow' ? null : 'dataWindow')),
                 isOpen: () => panelRef.current === 'dataWindow',
               },
+              // The alerts manager's panel, unless the application has its own.
+              ...(ui.alerts && !own['alerts']
+                ? {
+                    alerts: {
+                      toggle: () => setPanel((p) => (p === 'alerts' ? null : 'alerts')),
+                      isOpen: () => panelRef.current === 'alerts',
+                    },
+                  }
+                : {}),
             },
           }
         : {}),
@@ -136,7 +148,7 @@ export function ChartInterface({
           })
         : null;
     return () => off?.();
-  }, [ui, panels, dialogs]);
+  }, [ui, panels, dialogs, ui?.alerts]);
 
   const panelRef = useRef(panel);
   panelRef.current = panel;
@@ -199,6 +211,11 @@ export function ChartInterface({
             </div>
             {ui && panel === 'objectTree' ? <ObjectTree ui={ui} /> : null}
             {ui && panel === 'dataWindow' ? <DataWindow ui={ui} /> : null}
+            {ui?.alerts && panel === 'alerts' ? (
+              <Suspense fallback={null}>
+                <AlertsPanel ui={ui} />
+              </Suspense>
+            ) : null}
           </div>
           <div className="mc-ui-toasts" role="status" aria-live="polite">
             {toasts.map((t) => (
