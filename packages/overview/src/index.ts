@@ -26,7 +26,12 @@ export type {
 export { depthLevels } from './depth.js';
 export type { DepthBook, DepthData, DepthLevel, DepthOptions } from './depth.js';
 export { sparklinePoints } from './sparkline-geometry.js';
-export type { SparklineBox, SparklineData, SparklineGeometry } from './sparkline-geometry.js';
+export type {
+  SparklineBox,
+  SparklineData,
+  SparklineGeometry,
+  SparklineItem,
+} from './sparkline-geometry.js';
 export {
   overviewMessages,
   overviewMessagesAr,
@@ -65,4 +70,11 @@ export type {
 export { DepthChart, createDepthChart } from './depth-chart.js';
 export type { DepthChartEvents, DepthChartOptions, DepthTarget } from './depth-chart.js';
 export { Sparkline, createSparkline, drawSparkline } from './sparkline.js';
-export type { SparklineOptions, SparklineStyle } from './sparkline.js';
+export type {
+  SparklineEvents,
+  SparklineHover,
+  SparklineMarker,
+  SparklineOptions,
+  SparklineResult,
+  SparklineStyle,
+} from './sparkline.js';

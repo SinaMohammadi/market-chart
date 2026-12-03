@@ -121,18 +121,52 @@ like the charts); its texts follow the language.
 ```ts
 import { createSparkline, drawSparkline } from '@market-chart/overview';
 
-createSparkline(cell, { data: closes, label: 'SYN:AAA', width: 100, height: 28 });
+const spark = createSparkline(cell, {
+  data: bars, // OHLC bars, { time, value } points or plain numbers
+  label: 'SYN:AAA',
+  width: 120,
+  height: 32,
+  curve: 'smooth',
+  colorMode: 'baseline', // green above the first value (or `baseline`), red below
+  markers: ['high', 'low', 'last'],
+  markerLabels: true,
+  valueLabel: true, // last value in the corner; the hovered value while scrubbing
+});
+spark.on('hover', ({ point }) => showInRow(point)); // { index, value, time, change, changePercent, bar }
+spark.on('select', ({ point }) => openChart(point.time));
 
-// Many rows on one canvas (context already scaled for the pixel ratio):
+// Many rows on one canvas (context already scaled for the pixel ratio), without interaction:
 rows.forEach((row, i) =>
-  drawSparkline(ctx, row.closes, { x: 300, y: i * 32, width: 100, height: 28 }),
+  drawSparkline(
+    ctx,
+    row.closes,
+    { x: 300, y: i * 32, width: 100, height: 28 },
+    { curve: 'smooth' },
+  ),
 );
 ```
 
-The line is green or red by trend (or `color`), with an optional `baseline` (e.g. the previous close), a faded
-area (`fill`) and a dot on the last value (`lastPoint`). A sparkline is an image to screen readers
-(`role="img"`, labelled "SYN:AAA: up +3.20%") and takes no keyboard focus, so a table of hundreds stays easy
-to move through.
+**Styles.** `type`: `line` (default), `columns` (coloured by the move from the previous value), `candles`
+(mini OHLC candles from bars, scaled to their highs and lows) or `winloss` (equal bars up or down for each rise
+or fall). `curve`: `linear`, `smooth` (monotone: never above the highest or below the lowest point between two
+points, so it never shows a price that did not happen) or `step`. `colorMode`: `trend` (one colour by the
+overall move) or `baseline` (split colour at the baseline). Also `fill`, `lineWidth`, `color`, `upColor`,
+`downColor`, `background` (transparent by default), `priceFormat` and `theme`.
+
+**Scrubbing.** Moving over the sparkline (or dragging on a touch screen; vertical scrolling still works) shows
+a dashed crosshair and a haloed dot on the nearest point, dims everything after it, and opens a floating
+tooltip with the date, the value, the change from the first value (amount and percent, in the up or down
+colour) and, for bars, open, high, low, close and volume. The tooltip lives in the document body, so a table
+cell's `overflow: hidden` does not cut it off; `tooltip: false` turns it off and `tooltipFormat` replaces its
+lines. Dates use the language, its digits, `timeZone` and `calendar` (Gregorian by default, like the chart
+axes); `formatTime` replaces them. A scrub stays on its point when new data arrives (realtime) and reports the
+point's new value. `interactive: false` makes it a plain picture; `animate` draws the line in from the left
+(not with reduced motion).
+
+**Accessibility.** By default a sparkline is an image (`role="img"`) labelled with its trend, low and high
+("SYN:AAA: up +3.20%, low 98.10, high 104.60") and takes no keyboard focus, so a table of hundreds stays quick
+to move through. With `focusable: true` it becomes a focusable group: Left and Right arrows, Home and End scrub,
+Enter selects, Escape leaves, and each point is announced ("Jan 5, 2024, 103.00, +3.00 (+3.00%)").
 
 ## React
 
@@ -149,11 +183,11 @@ import {
 <HeatMapGridView data={items} mode="groups" />
 <CorrelationMatrixView series={inputs} correlation={{ returns: 'log' }} />
 <DepthChartView book={book} range={0.02} />
-<Sparkline data={closes} label="SYN:AAA" width={110} height={26} />
+<Sparkline data={closes} label="SYN:AAA" width={110} height={26} onHover={(point) => …} />
 ```
 
 Each component creates its view on mount, passes changed props with `applyOptions`, and destroys it on unmount;
-a `ref` gives the view instance. Inside a `<ChartProvider>` the views use its language, direction and digits.
+a `ref` gives the view instance. Inside a `<ChartProvider>` the views use its language, direction and digits; a `locale` prop overrides it.
 On a server they render an empty container of the given size.
 
 ## Languages, right to left and digits

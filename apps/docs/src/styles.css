@@ -1104,3 +1104,22 @@ p.demo-note {
 .demo-table td[data-trend='down'] {
   color: #f23645;
 }
+.demo-sparklines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+.demo-sparklines figure {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.demo-sparklines figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.demo-table tr[data-scrubbing] td {
+  font-weight: 600;
+}

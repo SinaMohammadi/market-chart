@@ -162,7 +162,19 @@ export function OverviewExample() {
         {STOCKS.slice(0, 6).map((s) => (
           <span key={s.symbol} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {s.symbol}
-            <Sparkline data={s.bars.slice(-30)} label={s.symbol} theme={theme} locale={locale} />
+            <Sparkline
+              data={s.bars.slice(-30)}
+              label={s.symbol}
+              theme={theme}
+              locale={locale}
+              nativeDigits={locale !== 'en'}
+              width={140}
+              height={36}
+              curve="smooth"
+              colorMode="baseline"
+              valueLabel
+              focusable
+            />
           </span>
         ))}
       </div>

@@ -28,7 +28,7 @@ import type { HeatMapGridOptions, HeatMapItem, HeatMapNode } from '../heat-map-g
 import { MarketMap } from '../market-map.js';
 import type { MarketMapItem, MarketMapNode, MarketMapOptions } from '../market-map.js';
 import { Sparkline as SparklineView } from '../sparkline.js';
-import type { SparklineOptions } from '../sparkline.js';
+import type { SparklineHover, SparklineOptions } from '../sparkline.js';
 import type { SparklineData } from '../sparkline-geometry.js';
 
 /**
@@ -63,7 +63,7 @@ interface CommonProps {
   readonly height?: number | string;
   readonly className?: string;
   readonly style?: CSSProperties;
-  /** Translations (default: the nearest `<ChartProvider>`'s). */
+  /** Translations (default: the nearest `<ChartProvider>`'s, unless `locale` is given). */
   readonly i18n?: I18n;
 }
 
@@ -144,7 +144,10 @@ export interface MarketMapProps
 export const MarketMapView = forwardRef<MarketMap | null, MarketMapProps>(
   function MarketMapView(props, ref): ReactElement {
     const i18n = useContext(I18nContext) ?? undefined;
-    const options = { ...viewOptions(props, ['data']), i18n: props.i18n ?? i18n };
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
     const { container, view } = useView(
       (el) => new MarketMap(el, { ...options, autoSize: true }),
       options,
@@ -174,7 +177,10 @@ export interface HeatMapGridProps
 export const HeatMapGridView = forwardRef<HeatMapGrid | null, HeatMapGridProps>(
   function HeatMapGridView(props, ref): ReactElement {
     const i18n = useContext(I18nContext) ?? undefined;
-    const options = { ...viewOptions(props, ['data']), i18n: props.i18n ?? i18n };
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
     const { container, view } = useView(
       (el) => new HeatMapGrid(el, { ...options, autoSize: true }),
       options,
@@ -208,7 +214,7 @@ export const CorrelationMatrixView = forwardRef<CorrelationMatrix | null, Correl
     const i18n = useContext(I18nContext) ?? undefined;
     const options = {
       ...viewOptions(props, ['matrix', 'series', 'correlation']),
-      i18n: props.i18n ?? i18n,
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
     };
     const { container, view } = useView(
       (el) => new CorrelationMatrix(el, { ...options, autoSize: true }),
@@ -241,7 +247,10 @@ export interface DepthChartProps
 export const DepthChartView = forwardRef<DepthChart | null, DepthChartProps>(
   function DepthChartView(props, ref): ReactElement {
     const i18n = useContext(I18nContext) ?? undefined;
-    const options = { ...viewOptions(props, ['book']), i18n: props.i18n ?? i18n };
+    const options = {
+      ...viewOptions(props, ['book']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
     const { container, view } = useView(
       (el) => new DepthChart(el, { ...options, autoSize: true }),
       options,
@@ -263,27 +272,42 @@ export interface SparklineProps extends Omit<SparklineOptions, 'autoSize' | 'i18
   readonly i18n?: I18n;
   readonly className?: string;
   readonly style?: CSSProperties;
+  /** The hovered (or keyboard-focused) point, null when the pointer leaves. */
+  readonly onHover?: (point: SparklineHover | null) => void;
+  /** A clicked point (or Enter on a focused one). */
+  readonly onSelect?: (point: SparklineHover) => void;
 }
 
 /**
- * Small line chart without axes for watchlists and tables (`width` × `height` CSS px, default 100 × 28).
- * An image to screen readers, labelled with its trend; it takes no keyboard focus.
+ * Small chart without axes for watchlists and tables (`width` × `height` CSS px, default 100 × 28): hover to
+ * scrub with a crosshair and a tooltip. An image to screen readers, labelled with its trend, low and high;
+ * with `focusable` it can be scrubbed from the keyboard.
  */
 export const Sparkline = forwardRef<SparklineView | null, SparklineProps>(
   function Sparkline(props, ref): ReactElement {
     const i18n = useContext(I18nContext) ?? undefined;
-    const { className, style, data, ...rest } = props;
-    const options: Record<string, unknown> = { ...rest, i18n: props.i18n ?? i18n };
+    const { className, style, data, onHover, onSelect, ...rest } = props;
+    const options: Record<string, unknown> = {
+      ...rest,
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
     const container = useRef<HTMLSpanElement>(null);
     const [view, setView] = useState<SparklineView | null>(null);
     const applied = useRef(options);
+    const handlers = useRef({ onHover, onSelect });
+    handlers.current = { onHover, onSelect };
     useImperativeHandle<SparklineView | null, SparklineView | null>(ref, () => view, [view]);
     useClientLayoutEffect(() => {
       if (!container.current) return;
       const created = new SparklineView(container.current, { ...options, data });
       applied.current = options;
+      const offs = [
+        created.on('hover', ({ point }) => handlers.current.onHover?.(point)),
+        created.on('select', ({ point }) => handlers.current.onSelect?.(point)),
+      ];
       setView(created);
       return () => {
+        offs.forEach((off) => off());
         created.destroy();
         setView(null);
       };

@@ -115,13 +115,13 @@ describe('sparkline', () => {
     view.render();
     const root = view.element();
     expect(root.getAttribute('role')).toBe('img');
-    expect(root.getAttribute('aria-label')).toBe('SYN.A: up +20.00%');
+    expect(root.getAttribute('aria-label')).toBe('SYN.A: up +20.00%, low 10.00, high 12.00');
     expect(root.hasAttribute('tabindex')).toBe(false);
     expect(view.color()).toBe('#26a69a');
     view.setData([12, 11]);
     view.render();
     expect(view.color()).toBe('#ef5350');
-    expect(root.getAttribute('aria-label')).toBe('SYN.A: down −8.33%');
+    expect(root.getAttribute('aria-label')).toBe('SYN.A: down −8.33%, low 11.00, high 12.00');
   });
 
   it('accepts a fixed colour, a baseline and local digits', () => {
@@ -137,7 +137,9 @@ describe('sparkline', () => {
     views.push(view);
     view.render();
     expect(view.color()).toBe('#123456');
-    expect(view.element().getAttribute('aria-label')).toBe('مخطط مصغر: دون تغير');
+    expect(view.element().getAttribute('aria-label')).toBe(
+      'مخطط مصغر: دون تغير، الأدنى ١٠٫٠٠، الأعلى ١٢٫٠٠',
+    );
   });
 
   it('draws into an existing context for many rows on one canvas', () => {

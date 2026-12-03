@@ -61,7 +61,10 @@ export function digitsFor(options: LocaleOptions): ((text: string) => string) | 
   const i18n = options.i18n;
   const native = options.nativeDigits ?? (i18n ? i18n.numerals === 'native' : false);
   if (!native) return null;
-  const locale = i18n ? i18n.formatLocale : (options.locale ?? 'en');
+  let locale = i18n ? i18n.formatLocale : (options.locale ?? 'en');
+  // Plain `ar` formats with Latin digits in current Intl data; asking for native digits means Arabic-Indic.
+  if (!i18n && languageOf(locale) === 'ar' && !/-u-.*nu-/.test(locale))
+    locale = `${locale}-u-nu-arab`;
   // `formatLocale` may carry `-u-nu-latn`; the localizer needs the language's own digits.
   return createDigitLocalizer(locale.replace(/-u-nu-latn\b/, ''));
 }

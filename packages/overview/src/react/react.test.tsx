@@ -115,7 +115,42 @@ describe('overview React components', () => {
     expect(labels).toEqual(['Heat map', 'Correlation matrix', 'Depth chart']);
     const spark = container.querySelector('[role="img"]')!;
     await act(async () => new Promise((r) => setTimeout(r, 30)));
-    expect(spark.getAttribute('aria-label')).toBe('SYN.A: up +200.00%');
+    expect(spark.getAttribute('aria-label')).toBe('SYN.A: up +200.00%, low 1.00, high 3.00');
+  });
+
+  it('lets an explicit locale win over the provider language', async () => {
+    const ref = createRef<MarketMap | null>();
+    await act(async () =>
+      root.render(
+        <ChartProvider locale="en">
+          <MarketMapView ref={ref} data={items} width={300} height={200} locale="fa" />
+          <Sparkline data={[1, 2, 3]} label="SYN.A" locale="fa" nativeDigits />
+        </ChartProvider>,
+      ),
+    );
+    expect(ref.current!.element().dir).toBe('rtl');
+    expect(ref.current!.element().getAttribute('aria-roledescription')).toBe('نقشه بازار');
+    const spark = container.querySelector<HTMLElement>('.mc-sparkline')!;
+    await act(async () => new Promise((r) => setTimeout(r, 30)));
+    expect(spark.dir).toBe('rtl');
+    expect(spark.getAttribute('aria-label')).toMatch(/^SYN\.A: افزایش/);
+  });
+
+  it('passes sparkline hover and select to the handlers', async () => {
+    const onHover = vi.fn();
+    const onSelect = vi.fn();
+    await act(async () =>
+      root.render(<Sparkline data={[1, 2, 3]} width={100} onHover={onHover} onSelect={onSelect} />),
+    );
+    const overlay = container.querySelector<HTMLCanvasElement>('canvas[data-layer="overlay"]')!;
+    await act(async () => {
+      overlay.dispatchEvent(
+        new MouseEvent('pointermove', { clientX: 99, clientY: 5, bubbles: true }),
+      );
+      overlay.dispatchEvent(new MouseEvent('click', { clientX: 99, clientY: 5, bubbles: true }));
+    });
+    expect(onHover).toHaveBeenLastCalledWith(expect.objectContaining({ index: 2, value: 3 }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
   });
 
   it('renders a sized empty container on the server', () => {

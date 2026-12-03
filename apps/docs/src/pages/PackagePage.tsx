@@ -12,6 +12,8 @@ import depthSparklinesSource from '../demos/DepthSparklines.tsx?raw';
 import MarketOverview from '../demos/MarketOverview';
 import marketOverviewSource from '../demos/MarketOverview.tsx?raw';
 import simulatedMarketSource from '../demos/simulated-market.ts?raw';
+import SparklineGallery from '../demos/SparklineGallery';
+import sparklineGallerySource from '../demos/SparklineGallery.tsx?raw';
 import SymbolSearchModal from '../demos/SymbolSearchModal';
 import symbolSearchModalSource from '../demos/SymbolSearchModal.tsx?raw';
 import chartTypesSource from '../demos/ChartTypes.tsx?raw';
@@ -170,6 +172,16 @@ const DEMOS: Partial<Record<PackageName, () => ReactNode>> = {
         ]}
       >
         <MarketOverview />
+      </Example>
+      <Example
+        title="Sparklines (simulated)"
+        description="Hover, or Tab in and use the arrow keys, to scrub: crosshair, tooltip with date, price, change, OHLC and volume, the value in the corner, and the rest dimmed."
+        sources={[
+          { file: 'SparklineGallery.tsx', code: sparklineGallerySource },
+          { file: 'simulated-market.ts', code: simulatedMarketSource },
+        ]}
+      >
+        <SparklineGallery />
       </Example>
       <Example
         title="Depth chart and sparklines (simulated)"
