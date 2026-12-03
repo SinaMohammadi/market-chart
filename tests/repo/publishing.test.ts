@@ -122,3 +122,47 @@ describe('repository content (security)', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('dependencies and CI (supply chain)', () => {
+  const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8');
+  /** Every locked version of a package, from the lockfile's `packages:` keys (`  name@1.2.3:` or `(…)`). */
+  const locked = (name: string) => [
+    ...new Set(
+      [
+        ...lockfile.matchAll(
+          new RegExp(`^  '?${name.replace(/[/.]/g, '\\$&')}@(\\d+\\.\\d+\\.\\d+)`, 'gm'),
+        ),
+      ].map((m) => m[1]!),
+    ),
+  ];
+  const below = (version: string, min: string) => {
+    const a = version.split('.').map(Number);
+    const b = min.split('.').map(Number);
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+    return false;
+  };
+
+  // Dev-tool advisories fixed with `overrides` in pnpm-workspace.yaml (SECURITY.md, SEC-43 and SEC-44).
+  it.each([
+    ['cross-spawn', '7.1.0'], // command injection on Windows when spawning batch files (changesets, eslint)
+    ['esbuild', '0.28.1'],
+    ['vitest', '4.1.12'],
+    ['@vitest/mocker', '4.1.12'],
+  ])('locks no %s below %s', (name, min) => {
+    const versions = locked(name);
+    expect(versions.length, `${name} is not in the lockfile`).toBeGreaterThan(0);
+    expect(versions.filter((v) => below(v, min))).toEqual([]);
+  });
+
+  it('gives the docs workflow write tokens only in its deploy job (SEC-45)', () => {
+    const workflow = readFileSync(join(root, '.github/workflows/docs.yml'), 'utf8');
+    const [top, jobs] = workflow.split(/^jobs:/m) as [string, string];
+    const [build, deploy] = jobs.split(/^ {2}deploy:/m) as [string, string];
+    // The build job runs `pnpm install` and third-party build code: it must not be able to mint an OIDC token
+    // or write to Pages.
+    expect(top).not.toMatch(/id-token|pages: write/);
+    expect(build).not.toMatch(/id-token|pages: write/);
+    expect(deploy).toMatch(/pages: write/);
+    expect(deploy).toMatch(/id-token: write/);
+  });
+});

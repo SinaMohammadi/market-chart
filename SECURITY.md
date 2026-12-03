@@ -157,5 +157,9 @@ order handling is therefore in your application and back end:
 - The published packages have **no runtime dependencies** besides each other (`react`/`react-dom` are peer
   dependencies) and **no install scripts**. Tarballs contain only `dist/`, `README.md`, `LICENSE` and
   `package.json` (checked by `tests/repo/publishing.test.ts`).
+- Advisories in the development tools are fixed with `overrides` in `pnpm-workspace.yaml`, kept within the
+  current major version; `tests/repo/publishing.test.ts` fails if the lockfile still holds an affected version.
+- The documentation workflow grants `pages: write` and `id-token: write` only to its deploy job, which runs no
+  project or third-party code.
 - Enable 2FA for publishing on the npm account and organisation, prefer publishing from CI with
   `npm publish --provenance` (requires the `repository` field), and protect the release branch.
