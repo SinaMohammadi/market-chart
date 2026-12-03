@@ -1,6 +1,6 @@
 {
   "name": "@market-chart/overview",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Market overview views for @market-chart: market map (treemap), heat map grid, correlation matrix, order-book depth chart and sparklines, with themes, right-to-left layout, local digits and keyboard and screen-reader access.",
   "license": "MIT",
   "repository": {

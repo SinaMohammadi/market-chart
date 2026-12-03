@@ -52,6 +52,16 @@ describe('package manifests (security)', () => {
         if (path !== './package.json') expect(path, path).toMatch(/^\.\/dist\/[\w.-]+$/);
     },
   );
+
+  it('core reports its own package version to plugins (CORE_VERSION)', () => {
+    const version = (
+      JSON.parse(readFileSync(join(root, 'packages/core/package.json'), 'utf8')) as {
+        version: string;
+      }
+    ).version;
+    const source = readFileSync(join(root, 'packages/core/src/version.ts'), 'utf8');
+    expect(/CORE_VERSION = '([^']+)'/.exec(source)?.[1]).toBe(version);
+  });
 });
 
 describe('.gitignore (security)', () => {

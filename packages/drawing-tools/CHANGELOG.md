@@ -1,5 +1,12 @@
 # @market-chart/drawing-tools
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [04ea34a]
+  - @market-chart/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

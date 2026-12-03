@@ -1,5 +1,5 @@
 /** Version of `@market-chart/core`, used for plugin compatibility checks. Keep in sync with package.json. */
-export const CORE_VERSION = '0.1.0';
+export const CORE_VERSION = '0.4.0';
 
 type Version = [number, number, number];
 
