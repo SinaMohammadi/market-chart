@@ -32,7 +32,7 @@ updates with and without indicators, all inside animation frames on your machine
 
 ## Results
 
-Measured with `pnpm bench` on a desktop PC (2026-11-25); results vary by device:
+Measured with `pnpm bench` (2026-11-25); results vary by device:
 
 | Measurement                                                                              | Result                                                         |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
