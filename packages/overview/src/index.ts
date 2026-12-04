@@ -15,7 +15,7 @@ export {
 export type { ColorScale, ColorScaleOptions } from './color-scale.js';
 export { gridLayout, insetRect, mirrorRect, squarify } from './layout.js';
 export type { GridLayout, GridLayoutOptions, LayoutRect } from './layout.js';
-export { correlationMatrix, pearson, returnsOf } from './correlation.js';
+export { clusterOrder, correlationMatrix, pearson, returnsOf } from './correlation.js';
 export type {
   CorrelationInput,
   CorrelationOptions,
@@ -25,7 +25,7 @@ export type {
 } from './correlation.js';
 export { depthLevels } from './depth.js';
 export type { DepthBook, DepthData, DepthLevel, DepthOptions } from './depth.js';
-export { sparklinePoints } from './sparkline-geometry.js';
+export { historyOf, sparklinePoints } from './sparkline-geometry.js';
 export type {
   SparklineBox,
   SparklineData,
@@ -41,10 +41,20 @@ export {
 export type { OverviewMessageKey } from './messages.js';
 export { installOverviewMessages } from './locale.js';
 export type { LocaleOptions } from './locale.js';
-export { CanvasView } from './view.js';
-export type { OverviewEvents, OverviewViewOptions, ViewTable, ViewTarget } from './view.js';
-export { MarketMap, createMarketMap } from './market-map.js';
+export { CanvasView, withAlpha } from './view.js';
 export type {
+  OverviewEvents,
+  OverviewViewOptions,
+  ViewCard,
+  ViewCardRow,
+  ViewLegend,
+  ViewTable,
+  ViewTarget,
+  ViewTone,
+} from './view.js';
+export { MarketMap, breadthOf, createMarketMap } from './market-map.js';
+export type {
+  Breadth,
   MarketMapEvents,
   MarketMapGroup,
   MarketMapItem,
@@ -61,7 +71,11 @@ export type {
   HeatMapNode,
   HeatMapTile,
 } from './heat-map-grid.js';
-export { CorrelationMatrix, createCorrelationMatrix } from './correlation-matrix.js';
+export {
+  CorrelationMatrix,
+  correlationStrength,
+  createCorrelationMatrix,
+} from './correlation-matrix.js';
 export type {
   CorrelationCell,
   CorrelationMatrixEvents,

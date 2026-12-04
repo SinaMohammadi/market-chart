@@ -126,3 +126,57 @@ export function correlationMatrix(
   }
   return { symbols: inputs.map((i) => i.symbol), values, overlap };
 }
+
+/**
+ * Order of the symbols that puts strongly correlated ones next to each other: average-linkage clustering on
+ * the distance 1 − ρ (unknown correlations count as unrelated), each merge turned so the closest ends meet.
+ * Returns the original indices in their new order.
+ */
+export function clusterOrder(values: readonly (readonly number[])[]): number[] {
+  const n = values.length;
+  const distance = (i: number, j: number): number => {
+    const a = values[i]?.[j];
+    const b = values[j]?.[i];
+    const known = [a, b].filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    return known.length ? 1 - known.reduce((s, v) => s + v, 0) / known.length : 1;
+  };
+  let clusters = Array.from({ length: n }, (_, i) => [i]);
+  const linkage = (a: readonly number[], b: readonly number[]): number => {
+    let sum = 0;
+    for (const i of a) for (const j of b) sum += distance(i, j);
+    return sum / (a.length * b.length);
+  };
+  while (clusters.length > 1) {
+    let best = Infinity;
+    let pair: [number, number] = [0, 1];
+    for (let a = 0; a < clusters.length; a++)
+      for (let b = a + 1; b < clusters.length; b++) {
+        const d = linkage(clusters[a]!, clusters[b]!);
+        if (d < best - 1e-12) {
+          best = d;
+          pair = [a, b];
+        }
+      }
+    const left = clusters[pair[0]]!;
+    const right = clusters[pair[1]]!;
+    // Of the four ways to join them, keep the one whose touching ends are most alike.
+    const options = [
+      [left, right],
+      [left, [...right].reverse()],
+      [[...left].reverse(), right],
+      [[...left].reverse(), [...right].reverse()],
+    ] as const;
+    let joined = options[0];
+    let gap = Infinity;
+    for (const option of options) {
+      const d = distance(option[0][option[0].length - 1]!, option[1][0]!);
+      if (d < gap - 1e-12) {
+        gap = d;
+        joined = option;
+      }
+    }
+    clusters = clusters.filter((_, i) => i !== pair[0] && i !== pair[1]);
+    clusters.splice(pair[0], 0, [...joined[0], ...joined[1]]);
+  }
+  return clusters[0] ?? [];
+}

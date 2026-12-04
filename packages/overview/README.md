@@ -51,6 +51,27 @@ map.on('drill', ({ group }) => console.log(group ?? 'all sectors'));
   keyboard and the table still give their values).
 - `formatSize` formats sizes (default compact: `2.1T`), `tileGap` and `groupGap` set the gaps, `maxItems`
   (default 5,000) bounds the input.
+- Items may carry a `price` (drawn under the change on large tiles, `priceDecimals`, default 2) and a
+  `history` of recent values (up to 1,000; non-finite values are dropped). Tiles at least 72 px wide and tall
+  enough draw the history as a sparkline in their lower part; `tileSparklines: false` turns it off.
+- Tiles are shaded with a light-to-dark gradient for depth; `shading: 'flat'` draws plain colours.
+- Each sector header has a breadth bar: the share of its symbols that rose, were unchanged and fell
+  (`group.breadth`, also `breadthOf(items)`).
+- Opening and closing a sector zooms between its rectangle and the full map (320 ms, not with reduced motion,
+  `animate: false` to turn it off). Hit-testing uses the final layout at once; `render()` finishes the zoom.
+
+```ts
+map.setData([
+  {
+    symbol: 'SYN:AAA',
+    group: 'Technology',
+    size: 2.1e12,
+    change: 1.4,
+    price: 182.3,
+    history: lastCloses, // e.g. the last 30 closes
+  },
+]);
+```
 
 ## Heat map grid
 
@@ -66,7 +87,25 @@ grid.applyOptions({ mode: 'groups' }); // one tile per sector with the average c
 ```
 
 Options: `mode` (`symbols` or `groups`), `sort` (`none`, `change`, `symbol`), `aspect` (preferred tile shape,
-default 1.6), `columns`, `gap`, `valueDecimals`, `drillDown`.
+default 1.6), `columns`, `gap`, `valueDecimals`, `drillDown`, `shading`, `tileSparklines`.
+
+Changes over several periods: give each item `changes` keyed by period, then switch with `period`. Colours,
+sorting, labels and group averages all follow the period; an item without a value for it is neutral (not its
+1-day `change`). `changeLabel` names the period of `change` itself, so `period` can switch back to it.
+
+```ts
+const grid = createHeatMapGrid(element, { changeLabel: '1D', period: '1D' });
+grid.setData([
+  { symbol: 'SYN:AAA', change: 1.4, changes: { '1W': -2.1, '1M': 5.3 }, value: 182.3, history },
+]);
+grid.applyOptions({ period: '1W' });
+grid.changeOf(item); // the change used for the current period, or null
+```
+
+Period names are cleaned (`safeText`, at most 16 characters, at most 16 periods per item; `__proto__`,
+`constructor` and `prototype` are dropped) and only an item's own keys are read. Tiles large enough
+(110 × 64 px) are laid out like cards: symbol and change on top, the value, then a sparkline of `history`.
+Group tiles show a breadth bar.
 
 ## Correlation matrix
 
@@ -89,6 +128,15 @@ view.setMatrix(correlationMatrix(inputs, { returns: 'simple' }));
 Returns are aligned by time for each pair (a symbol with a shorter history still correlates over its own
 period); pairs with fewer than `minOverlap` shared returns are left empty. `returns: 'none'` correlates the
 values as they are.
+
+- `order`: `'input'` (default), `'alphabetical'`, or `'cluster'`, which puts symbols that move together next to
+  each other (average-linkage clustering on 1 − ρ; also exported as `clusterOrder(values)`). Only the display
+  changes: `matrix()` keeps the input order; `cells()` report display positions in `row` and `column`, with
+  the symbols in `a` and `b`.
+- `cellShape: 'circle'` draws a circle per cell whose area follows |ρ|, so strong pairs stand out.
+- Hovering a cell lights its row and column and both labels, and dims the rest.
+- `correlationStrength(value)` gives the message key of the strength in words (strong, moderate or weak,
+  positive or negative, at |ρ| of 0.7, 0.4 and 0.2; below 0.2, no correlation).
 
 ## Depth chart
 
@@ -168,6 +216,27 @@ point's new value. `interactive: false` makes it a plain picture; `animate` draw
 to move through. With `focusable: true` it becomes a focusable group: Left and Right arrows, Home and End scrub,
 Enter selects, Escape leaves, and each point is announced ("Jan 5, 2024, 103.00, +3.00 (+3.00%)").
 
+## Hover cards and colour legend
+
+Hovering a tile or cell of the market map, heat map or correlation matrix shows a card instead of plain lines:
+
+- Market map symbol: price, change badge, size, share of its sector and of the total (with a bar), and a
+  sparkline of `history`.
+- Sector (map or heat map): number of symbols, average change, size and share of the total (map), best and
+  worst symbol, breadth (rising, unchanged, falling) and how to open it.
+- Heat map symbol: value, the change of the current period as a badge, a row for `change` and for every period
+  in `changes`, the range of `history` and a sparkline.
+- Correlation cell: the pair, shared returns, the value and its strength in words, in the cell's colour.
+
+Every text in a card goes in with `textContent`; colours come from the theme. `tooltip: false` turns cards off.
+Views of your own (`CanvasView`) can return a `ViewCard` from `card(item)`.
+
+Under the tiles a colour legend shows the scale (−range…+range, or −1…+1 for correlation). Hovering it marks
+the value and dims every tile or cell far from it; clicking it selects nothing. `legend: false` removes it
+and gives its height (font size + 18 px) back to the tiles. It is also left out when the view is under four
+legend heights tall or 120 px wide, and on the market map and heat map when `colorScale` is a ready-made scale
+(the view does not know its range) instead of `{ range, steps }`.
+
 ## React
 
 ```tsx
@@ -215,7 +284,9 @@ Every view except the sparkline is one focusable element (`role="group"` with `a
 - A visually hidden table lists the same data for screen readers browsing the page (`tableLimit`, default 500
   rows). The canvases are `aria-hidden`.
 - Focus is drawn with a dashed outline only for keyboard focus (`:focus-visible`); hover draws a solid one.
-- The tooltip is decoration (`aria-hidden`): everything in it is also in the announcement and the table.
+- The hover card is decoration (`aria-hidden`). Its main values (symbol, name, group, price, change, size, the
+  correlation value) are also in the announcement and the table; the derived figures (shares, best and worst,
+  breadth, range, other periods, strength in words) and the legend highlight are not yet.
 
 ## Colours
 
@@ -245,12 +316,14 @@ levels per side).
 | `createDepthChart`, `DepthChart`                                                | Depth chart view                           |
 | `createSparkline`, `Sparkline`, `drawSparkline`                                 | Sparklines                                 |
 | `squarify`, `gridLayout`, `insetRect`, `mirrorRect`                             | Layouts                                    |
-| `correlationMatrix`, `pearson`, `returnsOf`                                     | Correlation                                |
+| `correlationMatrix`, `pearson`, `returnsOf`, `clusterOrder`                     | Correlation                                |
+| `correlationStrength`                                                           | Strength of a correlation in words         |
+| `breadthOf`, `Breadth`                                                          | Rising, unchanged and falling counts       |
 | `depthLevels`                                                                   | Cumulative order-book depth                |
-| `sparklinePoints`                                                               | Sparkline geometry                         |
+| `sparklinePoints`, `historyOf`                                                  | Sparkline geometry, cleaned history        |
 | `createColorScale`, `changeColorScale`, `correlationColorScale`, `neutralColor` | Colour scales                              |
 | `overviewMessages…`, `installOverviewMessages`                                  | Texts in English, Persian and Arabic       |
-| `CanvasView`                                                                    | Base class for your own views of this kind |
+| `CanvasView`, `ViewCard`, `ViewCardRow`, `ViewLegend`, `ViewTone`, `withAlpha`  | Base class for your own views of this kind |
 | `OverviewError`                                                                 | Thrown for invalid options and data        |
 
 Every view has `element()`, `on(event, listener)` (`hover`, `select`, `focus`, plus `drill` for the map and

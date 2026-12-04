@@ -35,6 +35,8 @@ const items: MarketMapItem[] = STOCKS.map((s) => ({
   group: s.sector,
   size: s.size,
   change: change(s.bars),
+  price: s.bars.at(-1)!.close,
+  history: s.bars.slice(-30).map((b) => b.close),
 }));
 
 type Locale = 'en' | 'fa' | 'ar';
@@ -51,7 +53,7 @@ function Views({ locale, theme }: { locale: Locale; theme: 'dark' | 'light' }) {
     const views = [
       createMarketMap(map.current!, common),
       createHeatMapGrid(grid.current!, { ...common, mode: 'groups', sort: 'change' }),
-      createCorrelationMatrix(matrix.current!, common),
+      createCorrelationMatrix(matrix.current!, { ...common, order: 'cluster' }),
       createDepthChart(depth.current!, { ...common, range: 0.015 }),
     ] as const;
     const [m, g, c, d] = views;

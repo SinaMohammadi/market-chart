@@ -57,6 +57,25 @@ const valueOf = (p: number | LinePoint | OhlcBar): number =>
 const isBar = (p: number | LinePoint | OhlcBar): p is OhlcBar =>
   typeof p === 'object' && p !== null && 'close' in p;
 
+/**
+ * Recent values of an item from untrusted data (`history` of the market map and heat map): an array of
+ * numbers, `{ time, value }` points or bars, at most the last `max`; entries without a finite value are left
+ * out. Undefined when fewer than two values remain.
+ */
+export function historyOf(raw: unknown, max = 1000): SparklineData | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: (number | LinePoint | OhlcBar)[] = [];
+  for (const p of raw.slice(-max) as unknown[]) {
+    if (typeof p === 'number') {
+      if (Number.isFinite(p)) out.push(p);
+    } else if (typeof p === 'object' && p !== null) {
+      const v = 'close' in p ? (p as OhlcBar).close : (p as LinePoint).value;
+      if (typeof v === 'number' && Number.isFinite(v)) out.push(p as LinePoint | OhlcBar);
+    }
+  }
+  return out.length >= 2 ? out : undefined;
+}
+
 /** Geometry of a small line chart without axes (watchlists, tables). Equal spacing by index. */
 export function sparklinePoints(data: SparklineData, box: SparklineBox): SparklineGeometry {
   const pad = Math.max(0, box.padding ?? 2);

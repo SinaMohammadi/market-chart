@@ -58,6 +58,9 @@ export function lastChange(bars: readonly OhlcBar[], back = 1): number {
   return ((last - before) / before) * 100;
 }
 
+/** Closes of the last `count` bars (sparklines in tiles and cards). */
+const recent = (bars: readonly OhlcBar[], count: number) => bars.slice(-count).map((b) => b.close);
+
 export const marketMapItems = (back = 1): MarketMapItem[] =>
   SIMULATED_STOCKS.map((s) => ({
     symbol: s.symbol,
@@ -65,14 +68,20 @@ export const marketMapItems = (back = 1): MarketMapItem[] =>
     group: s.sector,
     size: s.size,
     change: lastChange(s.bars, back),
+    price: s.bars[s.bars.length - 1]!.close,
+    history: recent(s.bars, Math.max(30, back * 3)),
   }));
 
-export const heatMapItems = (back = 1): HeatMapItem[] =>
+/** Heat map items with the change over a day, a week and a month (`period` picks one). */
+export const heatMapItems = (): HeatMapItem[] =>
   SIMULATED_STOCKS.slice(0, 24).map((s) => ({
     symbol: s.symbol,
+    name: s.name,
     group: s.sector,
-    change: lastChange(s.bars, back),
+    change: lastChange(s.bars, 1),
+    changes: { '1W': lastChange(s.bars, 5), '1M': lastChange(s.bars, 21) },
     value: s.bars[s.bars.length - 1]!.close,
+    history: recent(s.bars, 30),
   }));
 
 /** A simulated order book around `mid`, different for each `step`. */
