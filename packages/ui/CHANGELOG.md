@@ -1,5 +1,13 @@
 # @market-chart/ui
 
+## 0.5.0
+
+### Patch Changes
+
+- @market-chart/core@0.5.0
+- @market-chart/i18n@0.5.0
+- @market-chart/persistence@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
