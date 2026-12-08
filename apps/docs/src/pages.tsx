@@ -20,7 +20,10 @@ export const PACKAGES = [
   ['indicators', '44 incremental indicators and the chart manager'],
   ['drawing-tools', '83 drawing tools, selection, magnet, undo/redo, per-symbol drawings'],
   ['charts', 'Heikin-Ashi, Renko, Kagi, P&F, footprint, heatmap, profiles, compare symbols'],
-  ['overview', 'Market map, heat map grid, correlation matrix, depth chart, sparklines'],
+  [
+    'overview',
+    'Market map, heat map grid, correlation matrix, depth chart, sentiment, altcoin season, market dominance, total market and market-wide RSI views, sparklines',
+  ],
   ['datafeed', 'Datafeed contract, adapters, realtime and history paging'],
   ['persistence', 'Storage adapters, schemas, autosave, workspaces'],
   ['i18n', 'Translations, plurals, RTL and locale formatting'],

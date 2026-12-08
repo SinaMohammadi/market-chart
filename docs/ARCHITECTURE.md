@@ -45,7 +45,7 @@ packages/
   ui/             @market-chart/ui             action registry, context menus, header/sidebar, settings, preferences;
                                                optional symbol search, price actions, order ticket; "./react"
   trading/        @market-chart/trading        app orders, positions, alerts, markers drawn at prices (display only); "./react"
-  overview/       @market-chart/overview       market map, heat map grid, correlation matrix, depth chart, sparklines; "./react"
+  overview/       @market-chart/overview       market map, heat map grid, correlation matrix, depth chart, sentiment, altcoin season, market dominance, total market and market-wide RSI views, sparklines; "./react"
 apps/
   playground/     Vite app with working examples
   docs/           documentation site: guides, live examples, builder, generated reference
@@ -517,14 +517,20 @@ so they do not use the chart engine's panes and scales. They share its building 
   pointer and keyboard navigation, the tooltip, the live region and the hidden table. Subclasses implement
   `layout`, `paint`, `describe`, `tooltipLines` and `table`, and call `ready()` at the end of their constructor
   (subclass fields do not exist while the base constructor runs).
-- **Pure layout and data.** `squarify`, `gridLayout`, `correlationMatrix`, `depthLevels` and `sparklinePoints` take
+- **Market-wide views over time.** `TimePlotView` (the sentiment, altcoin season and dominance histories, the total market and the index) adds a small time axis to
+  `CanvasView`: period buttons, dates and a crosshair per point. It has no panning, zooming or realtime
+  engine; for those, use the chart.
+- **Pure layout and data.** `squarify`, `gridLayout`, `correlationMatrix`, `depthLevels`, `sentimentIndex`, `altcoinSeasonIndex`, `marketRsi` and `sparklinePoints` take
   plain data and return plain data, so they are tested without a DOM and can run on a server or in a worker.
 - **Right to left.** The market map, heat map and correlation matrix lay out left to right and mirror the
   rectangles; keyboard navigation is geometric (by position on screen), so arrows stay correct when mirrored.
-  The depth chart is a price plot and, like the charts, is not mirrored.
+  The depth chart is a price plot and, like the charts, is not mirrored; neither is the sentiment gauge's
+  scale (0 stays on the left), only the place of its comparisons. `drawText` draws numbers left to right, so their
+  signs stay in front, and keeps a right-to-left name from reordering the value after it.
 - **Accessibility.** One focusable element per view (not one per tile, which would make a 500-tile map 500 tab
   stops); a polite live region announces the focused item; a visually hidden table offers the data to
-  browsing screen readers; canvases are `aria-hidden`. Sparklines are `role="img"` with their trend in the label
+  browsing screen readers; canvases are `aria-hidden`. The sentiment gauge adds a hidden `role="meter"` element
+  inside the view (a meter hides its children, so the view itself cannot be one). Sparklines are `role="img"` with their trend in the label
   and never take focus.
 
 Compare symbols stay in the chart: the core series option `rebase` (percentage and indexed scales) multiplies a

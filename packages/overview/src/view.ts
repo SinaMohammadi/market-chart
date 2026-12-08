@@ -23,7 +23,7 @@ import {
   signedPercent,
   translatorFor,
 } from './locale.js';
-import type { Translate, TranslationValues } from './locale.js';
+import type { OverviewTexts, Translate, TranslationValues } from './locale.js';
 import { overviewMessagesEn } from './messages.js';
 import type { OverviewMessageKey } from './messages.js';
 
@@ -48,6 +48,8 @@ export interface OverviewViewOptions {
   readonly direction?: 'ltr' | 'rtl';
   /** Draw numbers in the language's digits (default: `i18n.numerals === 'native'`, otherwise Latin). */
   readonly nativeDigits?: boolean;
+  /** Your own texts by key, e.g. `{ 'overview.sentiment.greed': 'Hot' }`; the others stay as they are. */
+  readonly messages?: OverviewTexts;
   readonly fontFamily?: string;
   /** Base font size in CSS px (default 12). */
   readonly fontSize?: number;
@@ -72,6 +74,8 @@ export interface ViewCardRow {
   readonly label: string;
   readonly value: string;
   readonly tone?: ViewTone | null;
+  /** Colour of a small square in front of the label, e.g. of the line or area it belongs to. */
+  readonly color?: string;
 }
 
 /**
@@ -144,8 +148,19 @@ export interface ViewTable {
 
 const DEFAULT_FONT =
   "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
-const VISUALLY_HIDDEN =
+export const VISUALLY_HIDDEN =
   'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0';
+
+/** A right-to-left letter (Persian and Arabic digits are not letters). */
+const RTL_LETTER = /(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+/**
+ * Parts of a label that must not reorder each other. Labels put two spaces between a name and its value; after
+ * a right-to-left name the value's sign would otherwise move behind its digits.
+ */
+function labelParts(text: string): string[] {
+  return RTL_LETTER.test(text) ? text.split(/ {2,}/) : [text];
+}
 
 function positiveSize(value: number | undefined, name: string): void {
   if (value !== undefined && !(Number.isFinite(value) && value >= 0))
@@ -254,8 +269,8 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     const i18nChanged = 'i18n' in patch && patch.i18n !== this.options.i18n;
     this.options = { ...this.options, ...patch };
     if (patch.theme !== undefined) this.theme = resolveTheme(patch.theme);
-    if (i18nChanged || 'locale' in patch || 'direction' in patch || 'nativeDigits' in patch)
-      this.applyLocale();
+    const language = ['locale', 'direction', 'nativeDigits', 'messages'] as const;
+    if (i18nChanged || language.some((key) => key in patch)) this.applyLocale();
     if ('width' in patch || 'height' in patch || 'autoSize' in patch) this.applySize();
     this.invalidate(true);
   }
@@ -348,6 +363,24 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
   }
   /** Extra highlight on the overlay for the hovered (or keyboard-focused) item, e.g. a row and a column. */
   protected paintHighlight(_ctx: CanvasRenderingContext2D, _item: T): void {}
+
+  /** Whether a point in CSS px is on an item (default: inside its rectangle). */
+  protected hits({ rect: r }: ViewTarget<T>, x: number, y: number): boolean {
+    return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+  }
+
+  /** Whether two items are the same one across data updates, so keyboard focus stays on it. */
+  protected sameItem(a: T, b: T): boolean {
+    return a === b;
+  }
+  /** Index of the item keyboard users start at. */
+  protected firstFocus(): number {
+    return 0;
+  }
+  /** Outline colour of the focused (dashed) or hovered item; null draws none. */
+  protected outlineColor(_item: T, _focus: boolean): string | null {
+    return this.theme.crosshairLabelText;
+  }
 
   /** Colour of a tone in the current theme. */
   protected toneColor(tone: ViewTone): string {
@@ -461,6 +494,53 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     return this.digits(`${sign}${Math.abs(value).toFixed(fraction)}`);
   }
 
+  /**
+   * Draws a label at `x` with the context's `textAlign` (`start` and `end` follow the view's direction). Text
+   * without right-to-left letters is drawn left to right, so signs stay in front of digits; a right-to-left
+   * name and the value after it (two spaces between them) are drawn apart, in reading order.
+   */
+  protected drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+    const parts = labelParts(text);
+    if (parts.length === 1 && !this.rtl) {
+      ctx.fillText(text, x, y);
+      return;
+    }
+    const { textAlign, direction } = ctx;
+    const rtl = this.rtl;
+    const atRight = textAlign === 'right' || textAlign === (rtl ? 'start' : 'end');
+    const directionOf = (part: string) => (RTL_LETTER.test(part) ? 'rtl' : 'ltr');
+    if (parts.length === 1) {
+      ctx.textAlign = textAlign === 'center' ? 'center' : atRight ? 'right' : 'left';
+      ctx.direction = directionOf(text);
+      ctx.fillText(text, x, y);
+    } else {
+      const gap = ctx.measureText('  ').width;
+      const widths = parts.map((part) => ctx.measureText(part).width);
+      const total = widths.reduce((sum, w) => sum + w, gap * (parts.length - 1));
+      const left = textAlign === 'center' ? x - total / 2 : atRight ? x - total : x;
+      ctx.textAlign = 'left';
+      let offset = 0;
+      parts.forEach((part, i) => {
+        const width = widths[i]!;
+        ctx.direction = directionOf(part);
+        ctx.fillText(part, rtl ? left + total - offset - width : left + offset, y);
+        offset += width + gap;
+      });
+    }
+    ctx.textAlign = textAlign;
+    ctx.direction = direction;
+  }
+
+  /** Width of a text in CSS px, for layouts. */
+  protected textWidth(text: string, font: string): number {
+    const ctx = this.main.context;
+    const before = ctx.font;
+    ctx.font = font;
+    const { width } = ctx.measureText(text);
+    ctx.font = before;
+    return width;
+  }
+
   /** Fits `text` into `maxWidth` with an ellipsis; empty when not even one character fits. */
   protected fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
     if (maxWidth <= 0) return '';
@@ -551,7 +631,8 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     const previous = this.targets[this.focused]?.item;
     this.layout(this.size.width, this.plotHeight());
     // Keep focus on the same item across layouts when it still exists.
-    this.focused = previous === undefined ? -1 : this.targets.findIndex((t) => t.item === previous);
+    this.focused =
+      previous === undefined ? -1 : this.targets.findIndex((t) => this.sameItem(t.item, previous));
     this.hovered = this.pointer ? this.indexAt(this.pointer.x, this.pointer.y) : -1;
     this.syncAttributes();
   }
@@ -684,10 +765,11 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     }
     const outline = (index: number, width: number, dash: boolean) => {
       const target = this.targets[index];
-      if (!target) return;
+      const color = target && this.outlineColor(target.item, dash);
+      if (!target || !color) return;
       const { x, y, width: w, height: h } = target.rect;
       ctx.save();
-      ctx.strokeStyle = this.theme.crosshairLabelText;
+      ctx.strokeStyle = color;
       ctx.lineWidth = width;
       if (dash) ctx.setLineDash([4, 2]);
       else {
@@ -747,10 +829,8 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
   }
 
   private indexAt(x: number, y: number): number {
-    for (let i = this.targets.length - 1; i >= 0; i--) {
-      const r = this.targets[i]!.rect;
-      if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return i;
-    }
+    for (let i = this.targets.length - 1; i >= 0; i--)
+      if (this.hits(this.targets[i]!, x, y)) return i;
     return -1;
   }
 
@@ -785,12 +865,7 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
       if (!('PointerEvent' in (this.root.ownerDocument.defaultView ?? {}))) move(event);
     });
     listen(el, 'pointerleave', () => {
-      this.pointer = null;
-      this.legendValue = null;
-      if (this.hovered >= 0) {
-        this.hovered = -1;
-        this.emitter.emit('hover', { item: null } as E['hover']);
-      }
+      this.endHover();
       this.paintOverlay();
     });
     listen(el, 'click', (event) => {
@@ -814,7 +889,8 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     listen(this.root, 'focus', () => {
       this.ensureLayout();
       // Keyboard users land on the first item; a mouse click focuses the clicked one instead.
-      if (this.focused < 0 && this.targets.length && this.focusVisible()) this.setFocused(0);
+      if (this.focused < 0 && this.targets.length && this.focusVisible())
+        this.setFocused(this.firstFocus());
       else this.paintOverlay();
     });
     listen(this.root, 'blur', () => {
@@ -822,9 +898,21 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
     });
   }
 
+  private endHover(): void {
+    this.pointer = null;
+    this.legendValue = null;
+    if (this.hovered < 0) return;
+    this.hovered = -1;
+    this.emitter.emit('hover', { item: null } as E['hover']);
+  }
+
   private onKey(event: KeyboardEvent): void {
+    // Keys pressed on a control inside the view (a button) belong to that control.
+    if (event.target !== this.root) return;
     this.ensureLayout();
     const count = this.targets.length;
+    // The card follows the keys, also while the mouse rests on the view.
+    if (count && /^(Arrow|Home$|End$)/.test(event.key)) this.endHover();
     let handled = true;
     switch (event.key) {
       case 'ArrowLeft':
@@ -832,7 +920,9 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
       case 'ArrowUp':
       case 'ArrowDown':
         if (!count) break;
-        this.setFocused(this.focused < 0 ? 0 : this.neighbour(this.focused, event.key));
+        this.setFocused(
+          this.focused < 0 ? this.firstFocus() : this.neighbour(this.focused, event.key),
+        );
         break;
       case 'Home':
         if (count) this.setFocused(0);
@@ -857,7 +947,7 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
   }
 
   /** Nearest item in the pressed arrow's direction (on screen, so it is right in RTL layouts too). */
-  private neighbour(from: number, key: string): number {
+  protected neighbour(from: number, key: string): number {
     const r = this.targets[from]!.rect;
     const cx = r.x + r.width / 2;
     const cy = r.y + r.height / 2;
@@ -962,6 +1052,19 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
       if (part) div.dataset['part'] = part;
       return div;
     };
+    // Next to right-to-left text a number would show its sign behind its digits: isolate each part.
+    const number = (css: string, text: string, part?: string): HTMLDivElement => {
+      const parts = labelParts(text);
+      if (parts.length === 1 && !this.rtl) return el(css, text, part);
+      const div = el(css, undefined, part);
+      parts.forEach((value, i) => {
+        const bdi = doc.createElement('bdi');
+        bdi.dir = RTL_LETTER.test(value) ? 'rtl' : 'ltr';
+        bdi.textContent = value;
+        div.append(...(i ? ['  ', bdi] : [bdi]));
+      });
+      return div;
+    };
     const root = el('display:flex;flex-direction:column;gap:6px');
     root.className = 'mc-overview-card';
 
@@ -974,11 +1077,14 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
       const side = el('display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none');
       if (card.headline)
         side.append(
-          el('font-weight:700;font-size:1.12em;font-variant-numeric:tabular-nums', card.headline),
+          number(
+            'font-weight:700;font-size:1.12em;font-variant-numeric:tabular-nums',
+            card.headline,
+          ),
         );
       if (card.badge) {
         const color = card.badge.color ?? this.toneColor(card.badge.tone);
-        const badge = el(
+        const badge = number(
           'padding:1px 7px;border-radius:999px;font-weight:600;font-size:.88em;font-variant-numeric:tabular-nums;white-space:nowrap',
           card.badge.text,
           'change',
@@ -1027,8 +1133,18 @@ export abstract class CanvasView<T, E extends OverviewEvents<T> = OverviewEvents
         'rows',
       );
       for (const row of card.rows) {
-        grid.append(el('opacity:.7;white-space:nowrap', row.label));
-        const value = el(
+        if (row.color) {
+          const label = el('display:flex;align-items:center;gap:6px;white-space:nowrap');
+          const swatch = el(
+            'width:9px;height:9px;border-radius:2px;flex:none',
+            undefined,
+            'swatch',
+          );
+          swatch.style.background = row.color;
+          label.append(swatch, el('opacity:.7', row.label));
+          grid.append(label);
+        } else grid.append(el('opacity:.7;white-space:nowrap', row.label));
+        const value = number(
           'text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap',
           row.value,
         );

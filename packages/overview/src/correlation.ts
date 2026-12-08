@@ -7,7 +7,8 @@ export type ReturnKind = 'simple' | 'log' | 'none';
 /** Points or bars (bars by their close). */
 export type PriceSeries = readonly (LinePoint | OhlcBar)[];
 
-const valueOf = (p: LinePoint | OhlcBar): number => ('close' in p ? p.close : p.value);
+/** Value of a point, or close of a bar. */
+export const valueOf = (p: LinePoint | OhlcBar): number => ('close' in p ? p.close : p.value);
 
 /**
  * Returns of a series keyed by the time of the later point. Points that are not positive finite numbers

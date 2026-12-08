@@ -3,6 +3,7 @@ import type { PriceFormat } from '@market-chart/core';
 import { depthLevels } from './depth.js';
 import type { DepthBook, DepthData, DepthLevel, DepthOptions } from './depth.js';
 import type { LayoutRect } from './layout.js';
+import { niceStep } from './ticks.js';
 import { CanvasView } from './view.js';
 import type { OverviewEvents, OverviewViewOptions, ViewTable } from './view.js';
 
@@ -26,15 +27,6 @@ export interface DepthChartOptions extends OverviewViewOptions, DepthOptions {
 }
 
 export type DepthChartEvents = OverviewEvents<DepthTarget>;
-
-/** Step of about `count` nicely rounded ticks over `span` (1, 2 or 5 × 10ⁿ). */
-function niceStep(span: number, count: number): number {
-  const raw = span / Math.max(1, count);
-  if (!(raw > 0) || !Number.isFinite(raw)) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / magnitude;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * magnitude;
-}
 
 /** Alpha version of a `#rrggbb` / `rgb()` colour for the filled areas. */
 function translucent(color: string, alpha: number): string {
@@ -186,7 +178,7 @@ export class DepthChart extends CanvasView<DepthTarget, DepthChartEvents> {
       ctx.fillStyle = theme.textColor;
       ctx.font = this.font();
       ctx.textAlign = 'center';
-      ctx.fillText(this.t('overview.noData'), width / 2, height / 2);
+      this.drawText(ctx, this.t('overview.noData'), width / 2, height / 2);
       return;
     }
     const plot = this.plot;
@@ -202,14 +194,14 @@ export class DepthChart extends CanvasView<DepthTarget, DepthChartEvents> {
       this.domain.total,
       Math.max(2, Math.floor(plot.height / (this.fontSize * 3))),
     );
-    ctx.textAlign = 'start';
+    ctx.textAlign = 'left';
     for (let v = sizeStep; v < this.domain.total; v += sizeStep) {
       const y = Math.round(this.sizeToY(v)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(plot.x, y);
       ctx.lineTo(plot.x + plot.width, y);
       ctx.stroke();
-      ctx.fillText(this.amount(v), plot.x + plot.width + 6, y);
+      this.drawText(ctx, this.amount(v), plot.x + plot.width + 6, y);
     }
     // Price axis.
     const priceStep = niceStep(
@@ -224,7 +216,7 @@ export class DepthChart extends CanvasView<DepthTarget, DepthChartEvents> {
     ) {
       const px = x(p);
       if (px < plot.x + 10 || px > plot.x + plot.width - 10) continue;
-      ctx.fillText(this.price(p), px, bottom + (this.fontSize + 10) / 2);
+      this.drawText(ctx, this.price(p), px, bottom + (this.fontSize + 10) / 2);
     }
     ctx.strokeStyle = theme.borderColor;
     ctx.beginPath();
@@ -267,7 +259,8 @@ export class DepthChart extends CanvasView<DepthTarget, DepthChartEvents> {
     ctx.fillStyle = theme.textColor;
     ctx.font = this.font(1, '600');
     ctx.textAlign = 'center';
-    ctx.fillText(
+    this.drawText(
+      ctx,
       this.list([
         `${this.t('overview.mid')} ${this.price(mid)}`,
         this.data.spread === null

@@ -228,7 +228,7 @@ export class CorrelationMatrix extends CanvasView<CorrelationCell, CorrelationMa
       ctx.fillStyle = theme.textColor;
       ctx.font = this.font();
       ctx.textAlign = 'center';
-      ctx.fillText(this.t('overview.noData'), width / 2, height / 2);
+      this.drawText(ctx, this.t('overview.noData'), width / 2, height / 2);
       return;
     }
     const scale = this.scale();
@@ -260,20 +260,26 @@ export class CorrelationMatrix extends CanvasView<CorrelationCell, CorrelationMa
       if (!text) continue;
       ctx.fillStyle = contrastText(color);
       ctx.font = this.font(Math.min(1.3, r.width / (this.fontSize * 3.6)));
-      ctx.fillText(this.fitText(ctx, text, r.width - 4), r.x + r.width / 2, r.y + r.height / 2);
+      this.drawText(
+        ctx,
+        this.fitText(ctx, text, r.width - 4),
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      );
     }
     ctx.fillStyle = theme.textColor;
     ctx.font = this.font(0.92);
     for (const label of this.labels.columns) {
       const text = this.fitText(ctx, label.text, label.rect.width - 2);
-      if (text) ctx.fillText(text, label.rect.x + label.rect.width / 2, label.rect.height / 2);
+      if (text)
+        this.drawText(ctx, text, label.rect.x + label.rect.width / 2, label.rect.height / 2);
     }
     ctx.textAlign = 'end';
     for (const label of this.labels.rows) {
       const text = this.fitText(ctx, label.text, label.rect.width - 8);
       // `end` in the context's direction: next to the grid on either side.
       const x = this.rtl ? label.rect.x + 6 : label.rect.x + label.rect.width - 6;
-      if (text) ctx.fillText(text, x, label.rect.y + label.rect.height / 2);
+      if (text) this.drawText(ctx, text, x, label.rect.y + label.rect.height / 2);
     }
   }
 
@@ -302,10 +308,15 @@ export class CorrelationMatrix extends CanvasView<CorrelationCell, CorrelationMa
       if (isRow) {
         ctx.textAlign = 'end';
         const x = this.rtl ? r.x + 6 : r.x + r.width - 6;
-        ctx.fillText(this.fitText(ctx, label.text, r.width - 8), x, r.y + r.height / 2);
+        this.drawText(ctx, this.fitText(ctx, label.text, r.width - 8), x, r.y + r.height / 2);
       } else {
         ctx.textAlign = 'center';
-        ctx.fillText(this.fitText(ctx, label.text, r.width - 2), r.x + r.width / 2, r.height / 2);
+        this.drawText(
+          ctx,
+          this.fitText(ctx, label.text, r.width - 2),
+          r.x + r.width / 2,
+          r.height / 2,
+        );
       }
     }
   }

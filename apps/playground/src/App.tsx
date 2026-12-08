@@ -16,6 +16,11 @@ import { DrawingsExample } from './examples/Drawings';
 import { LayoutsExample } from './examples/Layouts';
 import { OrderFlowExample } from './examples/OrderFlow';
 import { OverviewExample } from './examples/Overview';
+import { AltcoinSeasonExample } from './examples/AltcoinSeason';
+import { DominanceExample } from './examples/Dominance';
+import { TotalMarketExample } from './examples/TotalMarket';
+import { MarketRsiExample } from './examples/MarketRsi';
+import { SentimentExample } from './examples/Sentiment';
 import { PersistenceExample } from './examples/Persistence';
 import { IndicatorsExample } from './examples/Indicators';
 import { LargeDataExample } from './examples/LargeData';
@@ -139,6 +144,41 @@ const examples: Example[] = [
     description:
       'SIMULATED market: market map (treemap with sector drill-down), heat map grid of sectors, correlation matrix, a live depth chart and sparklines from @market-chart/overview, in English, Persian or Arabic; and compare symbols on a price chart (percent from the first visible bar).',
     component: OverviewExample,
+  },
+  {
+    id: 'sentiment',
+    title: 'Market sentiment',
+    description:
+      'SIMULATED values: a composite 0 to 100 sentiment index, gauge and history chart from @market-chart/overview with five bands and earlier values to compare with, wide, narrow and small, in English, Persian or Arabic.',
+    component: SentimentExample,
+  },
+  {
+    id: 'altcoin-season',
+    title: 'Altcoin season',
+    description:
+      'SIMULATED coins: the share of the top N that did better than the benchmark over a window, from altcoinSeasonIndex in @market-chart/overview, on a scale, as bars against the benchmark and over time, wide and narrow, in English, Persian or Arabic.',
+    component: AltcoinSeasonExample,
+  },
+  {
+    id: 'dominance',
+    title: 'Market dominance',
+    description:
+      'SIMULATED market caps: the shares of the largest coins and the others, from marketDominance in @market-chart/overview, over time as stacked areas or lines and on the newest day as a donut or a pie, wide and narrow, in English, Persian or Arabic.',
+    component: DominanceExample,
+  },
+  {
+    id: 'total-market',
+    title: 'Total market & index',
+    description:
+      'SIMULATED coins: their total market cap with volume bars, and a cap-weighted index of the largest of them with its rebalancing days, from totalMarket and indexOf in @market-chart/overview, wide and narrow, in English, Persian or Arabic.',
+    component: TotalMarketExample,
+  },
+  {
+    id: 'market-rsi',
+    title: 'Market-wide RSI',
+    description:
+      'SIMULATED coins: the RSI of each as a scatter with oversold and overbought zones, and their average as a gauge, from marketRsi in @market-chart/overview, wide and narrow, in English, Persian or Arabic.',
+    component: MarketRsiExample,
   },
   {
     id: 'drawings',

@@ -415,7 +415,7 @@ export class MarketMap extends CanvasView<MarketMapNode, MarketMapEvents> {
       ctx.fillStyle = theme.textColor;
       ctx.font = this.font();
       ctx.textAlign = 'center';
-      ctx.fillText(this.t('overview.noData'), width / 2, height / 2);
+      this.drawText(ctx, this.t('overview.noData'), width / 2, height / 2);
       return;
     }
     if (this.backBar) this.paintBackBar(ctx, this.backBar);
@@ -474,7 +474,8 @@ export class MarketMap extends CanvasView<MarketMapNode, MarketMapEvents> {
     const group = this.groupLayoutsAll().find((g) => g.name === this._group);
     const change = group?.change ?? null;
     const label = `${arrow} ${this.t('overview.all')} / ${this._group ?? ''}${change === null ? '' : `  ${this.percent(change)}`}`;
-    ctx.fillText(
+    this.drawText(
+      ctx,
       this.fitText(ctx, label, bar.width - 16),
       this.rtl ? bar.width - 8 : 8,
       bar.y + bar.height / 2,
@@ -515,7 +516,8 @@ export class MarketMap extends CanvasView<MarketMapNode, MarketMapEvents> {
     ctx.font = this.font(0.92, '600');
     ctx.textAlign = 'start';
     const text = `${group.name}${group.change === null ? '' : `  ${this.percent(group.change)}`}`;
-    ctx.fillText(
+    this.drawText(
+      ctx,
       this.fitText(ctx, text, r.width - 10 - (barWidth ? barWidth + 8 : 0)),
       this.rtl ? r.x + r.width - 5 : r.x + 5,
       r.y + (h - 2) / 2,
@@ -569,7 +571,7 @@ export class MarketMap extends CanvasView<MarketMapNode, MarketMapEvents> {
       ctx.globalAlpha = line.alpha;
       const text = this.fitText(ctx, line.text, r.width - 6);
       if (!text && i === 0) break;
-      if (text) ctx.fillText(text, cx, y);
+      if (text) this.drawText(ctx, text, cx, y);
       y += lineHeight;
     }
     ctx.globalAlpha = 1;

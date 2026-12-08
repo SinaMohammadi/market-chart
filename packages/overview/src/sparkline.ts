@@ -16,7 +16,14 @@ import type {
 } from '@market-chart/core';
 import { OverviewError } from './errors.js';
 import type { LayoutRect } from './layout.js';
-import { MINUS, digitsFor, directionFor, signedPercent, translatorFor } from './locale.js';
+import {
+  MINUS,
+  digitsFor,
+  directionFor,
+  formatDate,
+  signedPercent,
+  translatorFor,
+} from './locale.js';
 import type { LocaleOptions, Translate } from './locale.js';
 import { sparklinePoints } from './sparkline-geometry.js';
 import type { SparklineData, SparklineGeometry, SparklineItem } from './sparkline-geometry.js';
@@ -758,24 +765,7 @@ export class Sparkline {
         const b = g.items[i]!.time;
         if (a !== null && b !== null && b > a) stepMs = Math.min(stepMs, b - a);
       }
-    const i18n = this.options.i18n;
-    const locale = i18n ? i18n.formatLocale : (this.options.locale ?? 'en');
-    const native = !!digitsFor(this.options);
-    const options: Intl.DateTimeFormatOptions = {
-      dateStyle: 'medium',
-      ...(stepMs < 86_400_000 ? { timeStyle: 'short' as const } : {}),
-      ...(this.options.timeZone ? { timeZone: this.options.timeZone } : {}),
-      calendar: this.options.calendar ?? 'gregory',
-      ...(native ? {} : { numberingSystem: 'latn' }),
-    };
-    try {
-      return new Intl.DateTimeFormat(
-        native ? locale.replace(/-u-nu-latn\b/, '') : locale,
-        options,
-      ).format(time);
-    } catch {
-      return new Date(time).toISOString().slice(0, 10);
-    }
+    return formatDate(time, this.options, stepMs < 86_400_000);
   }
 
   private formatCount(n: number): string {

@@ -330,7 +330,7 @@ export class HeatMapGrid extends CanvasView<HeatMapNode, HeatMapGridEvents> {
       ctx.fillStyle = theme.textColor;
       ctx.font = this.font();
       ctx.textAlign = 'center';
-      ctx.fillText(this.t('overview.noData'), width / 2, height / 2);
+      this.drawText(ctx, this.t('overview.noData'), width / 2, height / 2);
       return;
     }
     if (this.backBar) {
@@ -341,7 +341,8 @@ export class HeatMapGrid extends CanvasView<HeatMapNode, HeatMapGridEvents> {
       ctx.font = this.font(1, '600');
       ctx.textAlign = 'start';
       const label = `${this.rtl ? '→' : '←'} ${this.t('overview.all')} / ${this._group ?? ''}`;
-      ctx.fillText(
+      this.drawText(
+        ctx,
         this.fitText(ctx, label, bar.width - 16),
         this.rtl ? bar.width - 8 : 8,
         bar.height / 2,
@@ -382,18 +383,18 @@ export class HeatMapGrid extends CanvasView<HeatMapNode, HeatMapGridEvents> {
     const changeWidth = change ? ctx.measureText(change).width : 0;
     if (change) {
       ctx.textAlign = 'end';
-      ctx.fillText(change, endX, top);
+      this.drawText(ctx, change, endX, top);
     }
     ctx.font = this.font(scale, '700');
     ctx.textAlign = 'start';
     const symbol = this.fitText(ctx, item.symbol, r.width - pad * 2 - changeWidth - 8);
-    if (symbol) ctx.fillText(symbol, startX, top);
+    if (symbol) this.drawText(ctx, symbol, startX, top);
     let y = top + size * 1.25;
     const value = this.value(item.value);
     if (value) {
       ctx.globalAlpha = 0.85;
       ctx.font = this.font(scale * 0.85);
-      ctx.fillText(this.fitText(ctx, value, r.width - pad * 2), startX, y);
+      this.drawText(ctx, this.fitText(ctx, value, r.width - pad * 2), startX, y);
       ctx.globalAlpha = 1;
       y += size * 1.1;
     }
@@ -449,7 +450,7 @@ export class HeatMapGrid extends CanvasView<HeatMapNode, HeatMapGridEvents> {
     for (const line of lines) {
       ctx.font = this.font(line.scale, line.weight);
       const text = this.fitText(ctx, line.text, r.width - 6);
-      if (text) ctx.fillText(text, r.x + r.width / 2, y);
+      if (text) this.drawText(ctx, text, r.x + r.width / 2, y);
       y += lineHeight;
     }
     if (barRoom && breadth) {

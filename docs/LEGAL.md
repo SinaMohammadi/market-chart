@@ -36,8 +36,18 @@ affiliation or endorsement.
 market-chart draws whatever data an application gives it. It does not provide market data, analysis,
 recommendations or signals. Indicators, drawing tools, price labels and statistics are mathematical
 transformations of the input data: they can be wrong if the input is wrong, delayed or incomplete, and they do not
-predict prices. Nothing in the library, its documentation or its examples is investment, financial, legal or tax
-advice.
+predict prices. The same holds for market-wide figures such as a sentiment value: words like "fear" and "greed"
+describe where a number lies on a scale, "altcoin season" how many prices rose more than another, and "oversold" and
+"overbought" how prices moved lately, not what to do. Nothing in the library, its documentation or its examples is
+investment, financial, legal or tax advice.
+
+## Indexes are not benchmarks
+
+`indexOf` in `@market-chart/overview` computes a cap-weighted index from your application's data. It is for display
+and analysis only. It is **not a licensed or administered benchmark**: nobody supervises its method, its input or
+its publication. Using such a value as the reference for a financial product (a fund, a derivative, a loan and so
+on), or to measure the performance of one, can fall under financial regulation, such as the benchmark rules of the
+European Union and the United Kingdom, for whoever does so. Ask a qualified lawyer before you do.
 
 ## Example data is synthetic
 

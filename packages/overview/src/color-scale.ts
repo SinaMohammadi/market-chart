@@ -26,14 +26,14 @@ export interface ColorScale {
 
 type Rgb = readonly [number, number, number];
 
-function rgbOf(color: string, name: string): Rgb {
+export function rgbOf(color: string, name: string): Rgb {
   const rgb = parseColor(color);
   if (!rgb)
     throw new OverviewError(`${name} must be a #rgb, #rrggbb or rgb() colour, got "${color}"`);
   return rgb;
 }
 
-const mix = (a: Rgb, b: Rgb, t: number): string =>
+export const mix = (a: Rgb, b: Rgb, t: number): string =>
   `rgb(${[0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * t)).join(', ')})`;
 
 /**

@@ -1,7 +1,7 @@
 {
   "name": "@market-chart/overview",
   "version": "0.6.0",
-  "description": "Market overview views for @market-chart: market map (treemap), heat map grid, correlation matrix, order-book depth chart and sparklines, with themes, right-to-left layout, local digits and keyboard and screen-reader access.",
+  "description": "Market overview views for @market-chart: market map (treemap), heat map grid, correlation matrix, order-book depth chart, sentiment, altcoin season, market dominance, total market and market-wide RSI views, and sparklines, with themes, right-to-left layout, local digits and keyboard and screen-reader access.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -21,6 +21,12 @@
     "heatmap",
     "correlation-matrix",
     "depth-chart",
+    "sentiment",
+    "gauge",
+    "altcoin-season",
+    "dominance",
+    "market-index",
+    "rsi",
     "sparkline",
     "canvas",
     "typescript"

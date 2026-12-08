@@ -17,16 +17,68 @@ import type {
 } from 'react';
 import { I18nContext } from '@market-chart/react';
 import type { I18n } from '@market-chart/i18n';
-import type { CorrelationInput, CorrelationOptions, CorrelationResult } from '../correlation.js';
+import { AltcoinSeasonBars } from '../altcoin-season-bars.js';
+import type {
+  AltcoinSeasonBar,
+  AltcoinSeasonBarsData,
+  AltcoinSeasonBarsOptions,
+} from '../altcoin-season-bars.js';
+import { AltcoinSeasonHistory, AltcoinSeasonScale } from '../altcoin-season-views.js';
+import type {
+  AltcoinSeasonHistoryOptions,
+  AltcoinSeasonScaleOptions,
+} from '../altcoin-season-views.js';
+import type {
+  CorrelationInput,
+  CorrelationOptions,
+  CorrelationResult,
+  PriceSeries,
+} from '../correlation.js';
 import { CorrelationMatrix } from '../correlation-matrix.js';
 import type { CorrelationCell, CorrelationMatrixOptions } from '../correlation-matrix.js';
 import type { DepthBook } from '../depth.js';
 import { DepthChart } from '../depth-chart.js';
 import type { DepthChartOptions, DepthTarget } from '../depth-chart.js';
+import { DominanceDonut } from '../dominance-donut.js';
+import type {
+  DominanceDonutData,
+  DominanceDonutOptions,
+  DominanceDonutSlice,
+} from '../dominance-donut.js';
+import { DominanceHistory } from '../dominance-history.js';
+import type {
+  DominanceHistoryData,
+  DominanceHistoryItem,
+  DominanceHistoryOptions,
+} from '../dominance-history.js';
 import { HeatMapGrid } from '../heat-map-grid.js';
 import type { HeatMapGridOptions, HeatMapItem, HeatMapNode } from '../heat-map-grid.js';
+import { MarketIndexChart, TotalMarketChart } from '../market-history.js';
+import type {
+  MarketHistoryData,
+  MarketHistoryItem,
+  MarketHistoryOptions,
+} from '../market-history.js';
 import { MarketMap } from '../market-map.js';
 import type { MarketMapItem, MarketMapNode, MarketMapOptions } from '../market-map.js';
+import { MarketRsiGauge } from '../market-rsi-gauge.js';
+import type { MarketRsiGaugeOptions } from '../market-rsi-gauge.js';
+import { MarketRsiScatter } from '../market-rsi-scatter.js';
+import type {
+  MarketRsiDot,
+  MarketRsiScatterData,
+  MarketRsiScatterOptions,
+} from '../market-rsi-scatter.js';
+import { SentimentGauge } from '../sentiment-gauge.js';
+import type {
+  SentimentGaugeData,
+  SentimentGaugeOptions,
+  SentimentReading,
+} from '../sentiment-gauge.js';
+import { SentimentHistory } from '../sentiment-history.js';
+import type { SentimentHistoryItem, SentimentHistoryOptions } from '../sentiment-history.js';
+import type { SentimentPoint } from '../sentiment.js';
+import type { TimePeriod } from '../time-plot.js';
 import { Sparkline as SparklineView } from '../sparkline.js';
 import type { SparklineHover, SparklineOptions } from '../sparkline.js';
 import type { SparklineData } from '../sparkline-geometry.js';
@@ -91,7 +143,7 @@ function useView<V extends ViewLike>(
     const created = createRef.current(container.current);
     applied.current = options;
     const on = (created.on as unknown as AnyOn).bind(created);
-    const offs = ['select', 'hover', 'focus', 'drill'].map((event) =>
+    const offs = ['select', 'hover', 'focus', 'drill', 'period'].map((event) =>
       on(event, (payload) => latest.current[event]?.(payload as never)),
     );
     setView(created);
@@ -105,8 +157,13 @@ function useView<V extends ViewLike>(
 
   useEffect(() => {
     if (!view || shallowEqual(applied.current, options)) return;
+    const before = applied.current;
     applied.current = options;
-    view.applyOptions(options as never);
+    // Only what changed: the user may have changed the rest in the view (e.g. its period).
+    const changed = Object.entries(options).filter(
+      ([key, value]) => !Object.is(before[key], value),
+    );
+    view.applyOptions(Object.fromEntries(changed) as never);
   });
   return { container, view };
 }
@@ -262,6 +319,354 @@ export const DepthChartView = forwardRef<DepthChart | null, DepthChartProps>(
     );
     useEffect(() => view?.setBook(props.book), [view, props.book]);
     return <div ref={container} className={props.className} style={boxStyle(props, 280)} />;
+  },
+);
+
+// ───────────────────────────── sentiment gauge ─────────────────────────────
+
+export interface SentimentGaugeProps
+  extends CommonProps, Omit<SentimentGaugeOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: SentimentGaugeData;
+  readonly onSelect?: (reading: SentimentReading) => void;
+  readonly onHover?: (reading: SentimentReading | null) => void;
+}
+
+/** Sentiment gauge of `data`; see `createSentimentGauge`. */
+export const SentimentGaugeView = forwardRef<SentimentGauge | null, SentimentGaugeProps>(
+  function SentimentGaugeView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new SentimentGauge(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: SentimentReading }) => props.onSelect?.(p.item),
+        hover: (p: { item: SentimentReading | null }) => props.onHover?.(p.item),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 260)} />;
+  },
+);
+
+// ───────────────────────────── sentiment history ─────────────────────────────
+
+export interface SentimentHistoryProps
+  extends CommonProps, Omit<SentimentHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly points: readonly SentimentPoint[];
+  /** A price drawn on a second scale. */
+  readonly price?: PriceSeries;
+  readonly onSelect?: (item: SentimentHistoryItem) => void;
+  readonly onHover?: (item: SentimentHistoryItem | null) => void;
+  /** A period button was pressed. */
+  readonly onPeriodChange?: (period: TimePeriod) => void;
+}
+
+/** Sentiment history of `points`; see `createSentimentHistory`. */
+export const SentimentHistoryView = forwardRef<SentimentHistory | null, SentimentHistoryProps>(
+  function SentimentHistoryView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const { points, price } = props;
+    const options = {
+      ...viewOptions(props, ['points', 'price']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new SentimentHistory(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: SentimentHistoryItem }) => props.onSelect?.(p.item),
+        hover: (p: { item: SentimentHistoryItem | null }) => props.onHover?.(p.item),
+        period: (p: { period: TimePeriod }) => props.onPeriodChange?.(p.period),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData({ points, price }), [view, points, price]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 320)} />;
+  },
+);
+
+// ───────────────────────────── altcoin season ─────────────────────────────
+
+export interface AltcoinSeasonScaleProps
+  extends CommonProps, Omit<AltcoinSeasonScaleOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: SentimentGaugeData;
+  readonly onSelect?: (reading: SentimentReading) => void;
+  readonly onHover?: (reading: SentimentReading | null) => void;
+}
+
+/** Altcoin season scale of `data`; see `createAltcoinSeasonScale`. */
+export const AltcoinSeasonScaleView = forwardRef<
+  AltcoinSeasonScale | null,
+  AltcoinSeasonScaleProps
+>(function AltcoinSeasonScaleView(props, ref): ReactElement {
+  const i18n = useContext(I18nContext) ?? undefined;
+  const options = {
+    ...viewOptions(props, ['data']),
+    i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+  };
+  const { container, view } = useView(
+    (el) => new AltcoinSeasonScale(el, { ...options, autoSize: true }),
+    options,
+    {
+      select: (p: { item: SentimentReading }) => props.onSelect?.(p.item),
+      hover: (p: { item: SentimentReading | null }) => props.onHover?.(p.item),
+    },
+    ref,
+  );
+  useEffect(() => view?.setData(props.data), [view, props.data]);
+  return <div ref={container} className={props.className} style={boxStyle(props, 180)} />;
+});
+
+export interface AltcoinSeasonBarsProps
+  extends CommonProps, Omit<AltcoinSeasonBarsOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: AltcoinSeasonBarsData;
+  readonly onSelect?: (bar: AltcoinSeasonBar) => void;
+  readonly onHover?: (bar: AltcoinSeasonBar | null) => void;
+}
+
+/** Changes against the benchmark; see `createAltcoinSeasonBars`. */
+export const AltcoinSeasonBarsView = forwardRef<AltcoinSeasonBars | null, AltcoinSeasonBarsProps>(
+  function AltcoinSeasonBarsView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new AltcoinSeasonBars(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: AltcoinSeasonBar }) => props.onSelect?.(p.item),
+        hover: (p: { item: AltcoinSeasonBar | null }) => props.onHover?.(p.item),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 300)} />;
+  },
+);
+
+export interface AltcoinSeasonHistoryProps
+  extends CommonProps, Omit<AltcoinSeasonHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly points: readonly SentimentPoint[];
+  /** A price drawn on a second scale. */
+  readonly price?: PriceSeries;
+  readonly onSelect?: (item: SentimentHistoryItem) => void;
+  readonly onHover?: (item: SentimentHistoryItem | null) => void;
+  /** A period button was pressed. */
+  readonly onPeriodChange?: (period: TimePeriod) => void;
+}
+
+/** Altcoin season history of `points`; see `createAltcoinSeasonHistory`. */
+export const AltcoinSeasonHistoryView = forwardRef<
+  AltcoinSeasonHistory | null,
+  AltcoinSeasonHistoryProps
+>(function AltcoinSeasonHistoryView(props, ref): ReactElement {
+  const i18n = useContext(I18nContext) ?? undefined;
+  const { points, price } = props;
+  const options = {
+    ...viewOptions(props, ['points', 'price']),
+    i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+  };
+  const { container, view } = useView(
+    (el) => new AltcoinSeasonHistory(el, { ...options, autoSize: true }),
+    options,
+    {
+      select: (p: { item: SentimentHistoryItem }) => props.onSelect?.(p.item),
+      hover: (p: { item: SentimentHistoryItem | null }) => props.onHover?.(p.item),
+      period: (p: { period: TimePeriod }) => props.onPeriodChange?.(p.period),
+    },
+    ref,
+  );
+  useEffect(() => view?.setData({ points, price }), [view, points, price]);
+  return <div ref={container} className={props.className} style={boxStyle(props, 320)} />;
+});
+
+// ───────────────────────────── dominance ─────────────────────────────
+
+export interface DominanceHistoryProps
+  extends CommonProps, Omit<DominanceHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: DominanceHistoryData;
+  readonly onSelect?: (item: DominanceHistoryItem) => void;
+  readonly onHover?: (item: DominanceHistoryItem | null) => void;
+  /** A period button was pressed. */
+  readonly onPeriodChange?: (period: TimePeriod) => void;
+}
+
+/** Shares of the market over time; see `createDominanceHistory`. */
+export const DominanceHistoryView = forwardRef<DominanceHistory | null, DominanceHistoryProps>(
+  function DominanceHistoryView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new DominanceHistory(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: DominanceHistoryItem }) => props.onSelect?.(p.item),
+        hover: (p: { item: DominanceHistoryItem | null }) => props.onHover?.(p.item),
+        period: (p: { period: TimePeriod }) => props.onPeriodChange?.(p.period),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 320)} />;
+  },
+);
+
+export interface DominanceDonutProps
+  extends CommonProps, Omit<DominanceDonutOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: DominanceDonutData;
+  readonly onSelect?: (slice: DominanceDonutSlice) => void;
+  readonly onHover?: (slice: DominanceDonutSlice | null) => void;
+}
+
+/** Shares of the market on one day; see `createDominanceDonut`. */
+export const DominanceDonutView = forwardRef<DominanceDonut | null, DominanceDonutProps>(
+  function DominanceDonutView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new DominanceDonut(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: DominanceDonutSlice }) => props.onSelect?.(p.item),
+        hover: (p: { item: DominanceDonutSlice | null }) => props.onHover?.(p.item),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 260)} />;
+  },
+);
+
+// ───────────────────────────── total market ─────────────────────────────
+
+export interface MarketHistoryProps
+  extends CommonProps, Omit<MarketHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: MarketHistoryData;
+  readonly onSelect?: (item: MarketHistoryItem) => void;
+  readonly onHover?: (item: MarketHistoryItem | null) => void;
+  /** A period button was pressed. */
+  readonly onPeriodChange?: (period: TimePeriod) => void;
+}
+
+function useMarketHistory<V extends TotalMarketChart | MarketIndexChart>(
+  create: (el: HTMLElement, options: MarketHistoryOptions) => V,
+  props: MarketHistoryProps,
+  ref: ForwardedRef<V | null>,
+) {
+  const i18n = useContext(I18nContext) ?? undefined;
+  const options = {
+    ...viewOptions(props, ['data']),
+    i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+  };
+  return useView(
+    (el) => create(el, { ...options, autoSize: true }),
+    options,
+    {
+      select: (p: { item: MarketHistoryItem }) => props.onSelect?.(p.item),
+      hover: (p: { item: MarketHistoryItem | null }) => props.onHover?.(p.item),
+      period: (p: { period: TimePeriod }) => props.onPeriodChange?.(p.period),
+    },
+    ref,
+  );
+}
+
+/** Total market cap with volume bars; see `createTotalMarket`. */
+export const TotalMarketView = forwardRef<TotalMarketChart | null, MarketHistoryProps>(
+  function TotalMarketView(props, ref): ReactElement {
+    const { container, view } = useMarketHistory(
+      (el, options) => new TotalMarketChart(el, options),
+      props,
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 320)} />;
+  },
+);
+
+/** A market index with its rebalancing days; see `createMarketIndex`. */
+export const MarketIndexView = forwardRef<MarketIndexChart | null, MarketHistoryProps>(
+  function MarketIndexView(props, ref): ReactElement {
+    const { container, view } = useMarketHistory(
+      (el, options) => new MarketIndexChart(el, options),
+      props,
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 280)} />;
+  },
+);
+
+// ───────────────────────────── market RSI ─────────────────────────────
+
+export interface MarketRsiScatterProps
+  extends CommonProps, Omit<MarketRsiScatterOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  /** E.g. the result of `marketRsi`. */
+  readonly data: MarketRsiScatterData;
+  readonly onSelect?: (dot: MarketRsiDot) => void;
+  readonly onHover?: (dot: MarketRsiDot | null) => void;
+}
+
+/** RSI of many assets as dots; see `createMarketRsiScatter`. */
+export const MarketRsiScatterView = forwardRef<MarketRsiScatter | null, MarketRsiScatterProps>(
+  function MarketRsiScatterView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new MarketRsiScatter(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: MarketRsiDot }) => props.onSelect?.(p.item),
+        hover: (p: { item: MarketRsiDot | null }) => props.onHover?.(p.item),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props)} />;
+  },
+);
+
+export interface MarketRsiGaugeProps
+  extends CommonProps, Omit<MarketRsiGaugeOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: SentimentGaugeData;
+  readonly onSelect?: (reading: SentimentReading) => void;
+  readonly onHover?: (reading: SentimentReading | null) => void;
+}
+
+/** Gauge of the average RSI; see `createMarketRsiGauge`. */
+export const MarketRsiGaugeView = forwardRef<MarketRsiGauge | null, MarketRsiGaugeProps>(
+  function MarketRsiGaugeView(props, ref): ReactElement {
+    const i18n = useContext(I18nContext) ?? undefined;
+    const options = {
+      ...viewOptions(props, ['data']),
+      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+    };
+    const { container, view } = useView(
+      (el) => new MarketRsiGauge(el, { ...options, autoSize: true }),
+      options,
+      {
+        select: (p: { item: SentimentReading }) => props.onSelect?.(p.item),
+        hover: (p: { item: SentimentReading | null }) => props.onHover?.(p.item),
+      },
+      ref,
+    );
+    useEffect(() => view?.setData(props.data), [view, props.data]);
+    return <div ref={container} className={props.className} style={boxStyle(props, 260)} />;
   },
 );
 

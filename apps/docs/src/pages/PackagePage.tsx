@@ -7,11 +7,27 @@ import { PACKAGES, readme } from '../pages';
 import type { PackageName } from '../pages';
 import { Link, useRoute } from '../site';
 import ChartTypes from '../demos/ChartTypes';
+import AltcoinSeason from '../demos/AltcoinSeason';
+import altcoinSeasonSource from '../demos/AltcoinSeason.tsx?raw';
+import CustomGauge from '../demos/CustomGauge';
+import customGaugeSource from '../demos/CustomGauge.tsx?raw';
 import DepthSparklines from '../demos/DepthSparklines';
 import depthSparklinesSource from '../demos/DepthSparklines.tsx?raw';
 import MarketOverview from '../demos/MarketOverview';
 import marketOverviewSource from '../demos/MarketOverview.tsx?raw';
+import Sentiment from '../demos/Sentiment';
+import sentimentSource from '../demos/Sentiment.tsx?raw';
+import Dominance from '../demos/Dominance';
+import dominanceSource from '../demos/Dominance.tsx?raw';
+import simulatedDominanceSource from '../demos/simulated-dominance.ts?raw';
+import TotalMarket from '../demos/TotalMarket';
+import totalMarketSource from '../demos/TotalMarket.tsx?raw';
+import simulatedTotalMarketSource from '../demos/simulated-total-market.ts?raw';
+import MarketRsi from '../demos/MarketRsi';
+import marketRsiSource from '../demos/MarketRsi.tsx?raw';
+import simulatedAltcoinsSource from '../demos/simulated-altcoins.ts?raw';
 import simulatedMarketSource from '../demos/simulated-market.ts?raw';
+import simulatedSentimentSource from '../demos/simulated-sentiment.ts?raw';
 import SparklineGallery from '../demos/SparklineGallery';
 import sparklineGallerySource from '../demos/SparklineGallery.tsx?raw';
 import SymbolSearchModal from '../demos/SymbolSearchModal';
@@ -172,6 +188,63 @@ const DEMOS: Partial<Record<PackageName, () => ReactNode>> = {
         ]}
       >
         <MarketOverview />
+      </Example>
+      <Example
+        title="Sentiment index, gauge and history (simulated)"
+        description="Hover a comparison, or Tab in and use the arrow keys, for its card and its place on the scale. The index combines four measures of an invented market, listed with their scores and drawn over time with its price; nothing here is financial advice."
+        sources={[
+          { file: 'Sentiment.tsx', code: sentimentSource },
+          { file: 'simulated-sentiment.ts', code: simulatedSentimentSource },
+        ]}
+      >
+        <Sentiment />
+      </Example>
+      <Example
+        title="Customise the gauge (invented values)"
+        description="Type other band names, pick colours, add bands, and change the ring and the pointer while the gauge runs. Below: the same gauge set up for other purposes."
+        sources={[{ file: 'CustomGauge.tsx', code: customGaugeSource }]}
+      >
+        <CustomGauge />
+      </Example>
+      <Example
+        title="Altcoin season (simulated)"
+        description="The share of the 50 largest of 60 invented coins that did better than an invented benchmark over the window, the change of each coin with the benchmark as a line, and the index over time. Hover, or Tab in and use the arrow keys; nothing here is financial advice."
+        sources={[
+          { file: 'AltcoinSeason.tsx', code: altcoinSeasonSource },
+          { file: 'simulated-altcoins.ts', code: simulatedAltcoinsSource },
+        ]}
+      >
+        <AltcoinSeason />
+      </Example>
+      <Example
+        title="Market dominance (simulated)"
+        description="The shares of the largest of 14 invented coins in their total market cap, over time and on one day. Hover, or Tab in and use the arrow keys; click a day to see it in the donut. Nothing here is financial advice."
+        sources={[
+          { file: 'Dominance.tsx', code: dominanceSource },
+          { file: 'simulated-dominance.ts', code: simulatedDominanceSource },
+        ]}
+      >
+        <Dominance />
+      </Example>
+      <Example
+        title="Total market and cap-weighted index (simulated)"
+        description="The market cap and volume of 40 invented coins together, and an index of the largest of them; the triangles mark its rebalancing days. Hover, or Tab in and use the arrow keys. Nothing here is financial advice, and the index is not a licensed or administered benchmark."
+        sources={[
+          { file: 'TotalMarket.tsx', code: totalMarketSource },
+          { file: 'simulated-total-market.ts', code: simulatedTotalMarketSource },
+        ]}
+      >
+        <TotalMarket />
+      </Example>
+      <Example
+        title="Market-wide RSI (simulated)"
+        description="The RSI of each of some invented coins by market cap, with oversold and overbought zones, and their average as a gauge. Hover, or Tab in and use the arrow keys. The zones describe past price moves; nothing here is financial advice."
+        sources={[
+          { file: 'MarketRsi.tsx', code: marketRsiSource },
+          { file: 'simulated-total-market.ts', code: simulatedTotalMarketSource },
+        ]}
+      >
+        <MarketRsi />
       </Example>
       <Example
         title="Sparklines (simulated)"
