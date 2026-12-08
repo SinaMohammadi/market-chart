@@ -1,7 +1,8 @@
 import { fixedRangeVolumeProfile } from './volume-profile.js';
 import { boxOf, distanceToBox } from '../geometry.js';
 import { arrowHead, fillBox, label, line, stroke } from '../render.js';
-import type { Anchor, Drawing, DrawingToolDefinition, DrawingView, Point } from '../types.js';
+import { defaultDrawingTexts, drawnText, viewText } from '../texts.js';
+import type { Anchor, DrawingToolDefinition, DrawingView, Point } from '../types.js';
 import { formatDuration, project } from './common.js';
 
 const PROFIT = 'rgba(8, 153, 129, 0.25)';
@@ -138,21 +139,56 @@ function position(type: string, name: string, side: 'long' | 'short'): DrawingTo
 export const longPosition = position('long-position', 'Long Position', 'long');
 export const shortPosition = position('short-position', 'Short Position', 'short');
 
-function barsBetween(view: DrawingView, a: Anchor, b: Anchor): number {
-  return Math.round(view.timeToLogical(b.time) - view.timeToLogical(a.time));
+/** What a range, a projection or the measure ruler shows between two points. */
+export interface MeasureStats {
+  /** Price change (second − first). */
+  readonly change: number;
+  /** Change in percent of the first price (NaN when it is 0). */
+  readonly percent: number;
+  /** Bars between the points (rounded). */
+  readonly bars: number;
+  /** Time between the points in ms. */
+  readonly duration: number;
 }
 
-function rangeLabel(d: Drawing, view: DrawingView, withPrice: boolean, withTime: boolean): string {
-  const [a, b] = d.points as [Anchor, Anchor];
-  const parts: string[] = [];
+export function measureStats(a: Anchor, b: Anchor, view: DrawingView): MeasureStats {
+  return {
+    change: b.price - a.price,
+    percent: a.price === 0 ? Number.NaN : ((b.price - a.price) / Math.abs(a.price)) * 100,
+    bars: Math.round(view.timeToLogical(b.time) - view.timeToLogical(a.time)),
+    duration: b.time - a.time,
+  };
+}
+
+const signed = (value: number, text: string): string => `${value < 0 ? '−' : '+'}${text}`;
+
+/** A signed percent with two decimals ("+1.25%"), or '' when it is not finite. */
+export function signedPercent(value: number): string {
+  return Number.isFinite(value) ? signed(value, `${Math.abs(value).toFixed(2)}%`) : '';
+}
+
+/**
+ * Label of a measurement from `a` to `b`: the price change and percent, then bars · time, in the chart's words
+ * (`view.texts`) and digits.
+ */
+export function measureLabel(
+  view: DrawingView,
+  a: Anchor,
+  b: Anchor,
+  withPrice = true,
+  withTime = true,
+): string {
+  const s = measureStats(a, b, view);
+  const lines: string[] = [];
   if (withPrice) {
-    const delta = b.price - a.price;
-    parts.push(
-      `${delta >= 0 ? '+' : '−'}${view.formatPrice(Math.abs(delta))} (${percent(a.price, b.price)})`,
-    );
+    const pct = signedPercent(s.percent);
+    lines.push(signed(s.change, view.formatPrice(Math.abs(s.change))) + (pct ? ` (${pct})` : ''));
   }
-  if (withTime) parts.push(`${barsBetween(view, a, b)} bars, ${formatDuration(b.time - a.time)}`);
-  return parts.join('\n');
+  if (withTime) {
+    const time = formatDuration(s.duration, view.texts ?? defaultDrawingTexts);
+    lines.push(`${viewText(view, 'bars', { count: s.bars })} · ${time}`);
+  }
+  return drawnText(view, lines.join('\n'));
 }
 
 function range(
@@ -187,7 +223,7 @@ function range(
       const below = b.y >= a.y;
       label(
         ctx,
-        rangeLabel(d, view, withPrice, withTime),
+        measureLabel(view, d.points[0]!, d.points[1]!, withPrice, withTime),
         midX,
         below ? box.bottom + 6 : box.top - 6,
         {
@@ -196,6 +232,7 @@ function range(
           align: 'center',
           baseline: below ? 'top' : 'bottom',
           background: 'rgba(41, 98, 255, 0.9)',
+          direction: view.direction,
         },
       );
     },

@@ -1,3 +1,5 @@
+import { defaultDrawingTexts, fillText } from '../texts.js';
+import type { DrawingTexts } from '../texts.js';
 import type { Anchor, Drawing, DrawingView, LevelStyle, Point } from '../types.js';
 
 /** Anchors projected to pane pixels. */
@@ -47,8 +49,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** Human-readable duration such as `3d 4h`, `45m`. */
-export function formatDuration(ms: number): string {
+/** Human-readable duration such as `3d 4h`, `45m` (units from `texts`, English by default). */
+export function formatDuration(ms: number, texts: DrawingTexts = defaultDrawingTexts): string {
   const sign = ms < 0 ? '−' : '';
   let rest = Math.abs(ms);
   const days = Math.floor(rest / DAY);
@@ -57,9 +59,9 @@ export function formatDuration(ms: number): string {
   rest -= hours * HOUR;
   const minutes = Math.round(rest / MINUTE);
   const parts = [
-    days ? `${days}d` : '',
-    hours ? `${hours}h` : '',
-    minutes ? `${minutes}m` : '',
+    days ? fillText(texts.days, { n: days }) : '',
+    hours ? fillText(texts.hours, { n: hours }) : '',
+    minutes ? fillText(texts.minutes, { n: minutes }) : '',
   ].filter(Boolean);
-  return sign + (parts.length ? parts.slice(0, 2).join(' ') : '0m');
+  return sign + (parts.length ? parts.slice(0, 2).join(' ') : fillText(texts.minutes, { n: 0 }));
 }

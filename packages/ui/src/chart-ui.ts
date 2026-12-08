@@ -10,6 +10,7 @@ import type {
 import { I18n } from '@market-chart/i18n';
 import type { TranslationValues } from '@market-chart/i18n';
 import { builtInActions } from './builtins/index.js';
+import { favoriteToolAction } from './builtins/toolbar.js';
 import { headerLayout, placeActions, reorderPlacements, sidebarLayout } from './layout.js';
 import type { HeaderLayout, ToolbarGroup, ToolbarItem, ToolbarLocation } from './layout.js';
 import { legendData } from './legend.js';
@@ -127,6 +128,10 @@ export class ChartUi {
   private _version = 0;
   private destroyed = false;
   private capabilityOffs: Unsubscribe[] = [];
+  /** Set while tool preferences are copied between the drawing manager and the preferences. */
+  private syncingTools = false;
+  /** Favourite tools that have sidebar buttons, comma-joined. */
+  private favoriteKey = '';
   private readonly slots: FeatureSlots = {
     symbols: null,
     priceActions: null,
@@ -264,6 +269,7 @@ export class ChartUi {
       this.registry.on('change', bump),
       this.preferences.on('change', ({ preferences }) => {
         this.applyPreferences(preferences);
+        this.loadToolPreferences();
         bump();
       }),
       this.i18n.on('change', () => {
@@ -891,6 +897,7 @@ export class ChartUi {
   }
 
   private applyChartLocale(): void {
+    this.syncDrawingTexts();
     if (this.options.syncChartLocale === false || this.chart.destroyed) return;
     const preferences = this.preferences.get();
     const localizeNumbers = preferences.localDigits && this.i18n.numerals === 'native';
@@ -917,8 +924,36 @@ export class ChartUi {
     }
   }
 
+  /** Words that drawing tools draw on the chart (bars, angle, durations, pattern parts), in the interface language. */
+  private syncDrawingTexts(): void {
+    const drawings = this._capabilities.drawings;
+    // Managers from drawing-tools before 0.6 have no setTexts.
+    if (!drawings || typeof drawings.setTexts !== 'function') return;
+    const keys = [
+      'bars',
+      'angle',
+      'length',
+      'days',
+      'hours',
+      'minutes',
+      'leftShoulder',
+      'head',
+      'rightShoulder',
+      'reached',
+      'missed',
+    ] as const;
+    try {
+      drawings.setTexts(
+        Object.fromEntries(keys.map((key) => [key, this.i18n.t(`drawingText.${key}`)])),
+      );
+    } catch (error) {
+      this.reportError(error, 'drawingTexts');
+    }
+  }
+
   /** Toolbar states depend on drawing/indicator managers: re-render when they change. */
   private watchCapabilities(): void {
+    this.syncDrawingTexts();
     for (const off of this.capabilityOffs.splice(0)) off();
     const bump = (): void => this.bump();
     const { drawings, indicators, session, compare } = this._capabilities;
@@ -931,14 +966,92 @@ export class ChartUi {
         drawings.on('magnetChange', bump),
         drawings.on('selectionChange', bump),
         drawings.on('change', bump),
+        drawings.on('modeChange', bump),
+        drawings.on('preferencesChange', () => {
+          this.storeToolPreferences();
+          this.syncFavoriteActions();
+          bump();
+        }),
       );
     }
+    this.attachToolPreferences();
     if (indicators)
       this.capabilityOffs.push(
         indicators.on('added', bump),
         indicators.on('removed', bump),
         indicators.on('changed', bump),
       );
+  }
+
+  /** Managers from drawing-tools before 0.6 have no tool preferences. */
+  private toolManager() {
+    const drawings = this._capabilities.drawings;
+    return drawings && typeof drawings.toolPreferences === 'function' ? drawings : null;
+  }
+
+  /**
+   * A new drawing manager: stored tool preferences go to it; with none stored yet, the manager's own (set by the
+   * application before the interface existed) become the stored ones.
+   */
+  private attachToolPreferences(): void {
+    const drawings = this.toolManager();
+    if (drawings && this.preferences.get().drawingTools === null) {
+      const own = drawings.toolPreferences();
+      if (
+        own.favorites.length ||
+        Object.keys(own.styles).length ||
+        Object.keys(own.templates).length
+      )
+        this.storeToolPreferences();
+    } else this.loadToolPreferences();
+    this.syncFavoriteActions();
+  }
+
+  /** Preferences → manager (a workspace, an import, another tab). No stored preferences means none. */
+  private loadToolPreferences(): void {
+    const drawings = this.toolManager();
+    if (!drawings || this.syncingTools) return;
+    const stored = this.preferences.get().drawingTools ?? {
+      version: 1,
+      favorites: [],
+      styles: {},
+      templates: {},
+    };
+    if (JSON.stringify(stored) === JSON.stringify(drawings.toolPreferences())) return;
+    this.syncingTools = true;
+    try {
+      // Entries the manager cannot use (unknown tools, invalid styles) are dropped there.
+      drawings.loadToolPreferences(stored);
+    } catch (error) {
+      this.reportError(error, 'drawingTools');
+    } finally {
+      this.syncingTools = false;
+    }
+    this.syncFavoriteActions();
+  }
+
+  /** Manager → preferences (the user changed a favourite, a default style or a template). */
+  private storeToolPreferences(): void {
+    const drawings = this.toolManager();
+    if (!drawings || this.syncingTools) return;
+    this.syncingTools = true;
+    try {
+      this.preferences.update({ drawingTools: drawings.toolPreferences() });
+    } finally {
+      this.syncingTools = false;
+    }
+  }
+
+  /** One sidebar button per favourite tool, after the favourites star. */
+  private syncFavoriteActions(): void {
+    const favorites = this.toolManager()?.favoriteTools() ?? [];
+    const key = favorites.join(',');
+    if (key === this.favoriteKey) return;
+    this.favoriteKey = key;
+    this.registry.unregisterOwner('drawing-favorites');
+    favorites.forEach((type, i) =>
+      this.registry.register(favoriteToolAction(type, i), { owner: 'drawing-favorites' }),
+    );
   }
 
   private reportError(error: unknown, actionId: string): void {

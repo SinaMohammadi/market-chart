@@ -120,10 +120,10 @@ describe('geometry', () => {
 });
 
 describe('built-in tools', () => {
-  it('registers 42 tools with unique types', () => {
+  it('registers 83 tools with unique types', () => {
     const registry = createDefaultToolRegistry();
-    expect(registry.list()).toHaveLength(42);
-    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(42);
+    expect(registry.list()).toHaveLength(83);
+    expect(new Set(builtInTools.map((t) => t.type)).size).toBe(83);
   });
 
   for (const tool of builtInTools) {
@@ -143,10 +143,13 @@ describe('built-in tools', () => {
         );
       }
       const handles =
-        tool.handles?.(d, view) ??
+        tool.handles?.(d, view, derived) ??
         d.points.map((p) => ({ x: view.timeToX(p.time), y: view.priceToY(p.price) }));
       // Points that lie on the shape: anchors for most tools, plus shape-specific ones where anchors are not on it.
-      const onShape = [...handles];
+      // Strokes have no handles: their anchors lie on them.
+      const onShape = handles.length
+        ? [...handles]
+        : d.points.map((p) => ({ x: view.timeToX(p.time), y: view.priceToY(p.price) }));
       if (tool.type === 'ellipse') {
         const [a, b] = handles as [{ x: number; y: number }, { x: number; y: number }];
         onShape.push({ x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) });
@@ -244,7 +247,7 @@ describe('style, validation and serialization', () => {
   });
 
   it('migrates and guards snapshot versions', () => {
-    expect(migrateSnapshot({ drawings: [] }).version).toBe(1);
+    expect(migrateSnapshot({ drawings: [] }).version).toBe(2);
     expect(() => migrateSnapshot({ version: 99, drawings: [] })).toThrow(/newer/);
     expect(() => migrateSnapshot({ version: 1 })).toThrow(/array/);
   });

@@ -1,6 +1,14 @@
 import type { ActionContext, UiActionDefinition } from '../types.js';
 import { downloadFile, safeText, seriesCsv } from '../util.js';
-import { drawingToolItems, indicatorItems, mainSeries, toolIcon } from './helpers.js';
+import {
+  ERASER,
+  RULER,
+  drawingToolItems,
+  favoriteToolItems,
+  indicatorItems,
+  mainSeries,
+  toolIcon,
+} from './helpers.js';
 
 function fullscreenElement(ctx: ActionContext): HTMLElement {
   return (
@@ -268,6 +276,18 @@ export function sidebarActions(): UiActionDefinition[] {
           chart.applyOptions({ crosshair: { mode: 'normal' } });
       },
     },
+    {
+      id: 'sidebar.favorites',
+      label: 'sidebar.favorites',
+      icon: 'star',
+      locations: ['sidebar'],
+      group: 'favorites',
+      order: 40,
+      requires: ['drawings'],
+      // Managers from drawing-tools before 0.6 have no favourites.
+      isVisible: ({ capabilities }) => typeof capabilities.drawings!.favoriteTools === 'function',
+      submenu: favoriteToolItems,
+    },
     ...drawingToolActions(),
     {
       id: 'sidebar.magnet',
@@ -282,6 +302,34 @@ export function sidebarActions(): UiActionDefinition[] {
         capabilities.drawings!.setMagnet(
           capabilities.drawings!.magnet() === 'off' ? 'weak' : 'off',
         ),
+    },
+    {
+      id: 'sidebar.lockAll',
+      label: 'sidebar.lockAll',
+      icon: 'drawings-lock',
+      locations: ['sidebar'],
+      group: 'drawing-options',
+      order: 903,
+      requires: ['drawings'],
+      isVisible: ({ capabilities }) =>
+        typeof capabilities.drawings!.setDrawingsLocked === 'function',
+      isActive: ({ capabilities }) => capabilities.drawings!.drawingsLocked(),
+      run: ({ capabilities }) =>
+        capabilities.drawings!.setDrawingsLocked(!capabilities.drawings!.drawingsLocked()),
+    },
+    {
+      id: 'sidebar.hideAll',
+      label: 'sidebar.hideAll',
+      icon: 'drawings-hide',
+      locations: ['sidebar'],
+      group: 'drawing-options',
+      order: 906,
+      requires: ['drawings'],
+      isVisible: ({ capabilities }) =>
+        typeof capabilities.drawings!.setDrawingsHidden === 'function',
+      isActive: ({ capabilities }) => capabilities.drawings!.drawingsHidden(),
+      run: ({ capabilities }) =>
+        capabilities.drawings!.setDrawingsHidden(!capabilities.drawings!.drawingsHidden()),
     },
     {
       id: 'sidebar.removeAll',
@@ -339,10 +387,24 @@ const TOOLS: readonly [string, string][] = [
   ['horizontal-line', 'lines'],
   ['horizontal-ray', 'lines'],
   ['vertical-line', 'lines'],
+  ['info-line', 'lines'],
+  ['trend-angle', 'lines'],
+  ['cross-line', 'lines'],
+  ['path', 'lines'],
   ['parallel-channel', 'shapes'],
   ['rectangle', 'shapes'],
   ['circle', 'shapes'],
   ['ellipse', 'shapes'],
+  ['flat-top-bottom', 'shapes'],
+  ['disjoint-channel', 'shapes'],
+  ['triangle', 'shapes'],
+  ['rotated-rectangle', 'shapes'],
+  ['polyline', 'shapes'],
+  ['arc', 'shapes'],
+  ['curve', 'shapes'],
+  ['double-curve', 'shapes'],
+  ['brush', 'freehand'],
+  ['highlighter', 'freehand'],
   ['fib-retracement', 'fibonacci'],
   ['fib-extension', 'fibonacci'],
   ['fib-fan', 'fibonacci'],
@@ -350,23 +412,50 @@ const TOOLS: readonly [string, string][] = [
   ['fib-time-zones', 'fibonacci'],
   ['fib-arcs', 'fibonacci'],
   ['fib-wedge', 'fibonacci'],
+  ['speed-resistance-fan', 'fibonacci'],
+  ['speed-resistance-arcs', 'fibonacci'],
+  ['fib-circles', 'fibonacci'],
+  ['fib-spiral', 'fibonacci'],
+  ['fib-trend-time', 'fibonacci'],
   ['gann-fan', 'gann'],
   ['gann-box', 'gann'],
   ['pitchfork', 'patterns'],
   ['schiff-pitchfork', 'patterns'],
+  ['inside-pitchfork', 'patterns'],
+  ['pitchfan', 'patterns'],
   ['regression-channel', 'patterns'],
   ['elliott-impulse', 'patterns'],
   ['elliott-correction', 'patterns'],
   ['cyclic-lines', 'patterns'],
+  ['time-cycles', 'patterns'],
+  ['sine-line', 'patterns'],
+  ['xabcd-pattern', 'patterns'],
+  ['cypher-pattern', 'patterns'],
+  ['abcd-pattern', 'patterns'],
+  ['three-drives-pattern', 'patterns'],
+  ['head-and-shoulders', 'patterns'],
+  ['triangle-pattern', 'patterns'],
   ['text', 'annotations'],
   ['note', 'annotations'],
   ['callout', 'annotations'],
   ['price-label', 'annotations'],
+  ['anchored-text', 'annotations'],
+  ['comment', 'annotations'],
+  ['signpost', 'annotations'],
+  ['flag-mark', 'annotations'],
+  ['arrow-mark-up', 'annotations'],
+  ['arrow-mark-down', 'annotations'],
+  ['price-note', 'annotations'],
   ['long-position', 'measure'],
   ['short-position', 'measure'],
   ['price-range', 'measure'],
   ['date-range', 'measure'],
   ['date-price-range', 'measure'],
+  ['bars-pattern', 'measure'],
+  ['projection', 'measure'],
+  ['forecast', 'measure'],
+  ['anchored-vwap', 'measure'],
+  ['anchored-volume-profile', 'measure'],
 ];
 
 export function toolAction(type: string, category: string, order: number): UiActionDefinition {
@@ -390,6 +479,68 @@ export function toolAction(type: string, category: string, order: number): UiAct
   };
 }
 
+/**
+ * The eraser: a manager mode, not a registered tool, so it has its own action at the end of the freehand
+ * group. While it is active, presses and drags remove the unlocked drawings they touch.
+ */
+function eraserAction(order: number): UiActionDefinition {
+  return {
+    id: 'tool.eraser',
+    label: 'tool.eraser',
+    icon: toolIcon(ERASER),
+    locations: ['sidebar'],
+    group: 'tools.freehand',
+    order,
+    requires: ['drawings'],
+    isActive: ({ capabilities }) => capabilities.drawings!.activeTool() === ERASER,
+    run: ({ capabilities }) =>
+      capabilities.drawings!.setActiveTool(
+        capabilities.drawings!.activeTool() === ERASER ? null : ERASER,
+      ),
+  };
+}
+
+/**
+ * The measure ruler: a manager mode at the end of the measure group. While it is active, a press-drag shows
+ * the price change, bars and time (with a mouse, Shift+drag does the same without it).
+ */
+function rulerAction(order: number): UiActionDefinition {
+  return {
+    id: 'tool.ruler',
+    label: 'tool.ruler',
+    icon: toolIcon(RULER),
+    locations: ['sidebar'],
+    group: 'tools.measure',
+    order,
+    requires: ['drawings'],
+    isActive: ({ capabilities }) => capabilities.drawings!.activeTool() === RULER,
+    run: ({ capabilities }) =>
+      capabilities.drawings!.setActiveTool(
+        capabilities.drawings!.activeTool() === RULER ? null : RULER,
+      ),
+  };
+}
+
+/**
+ * A favourite tool's own sidebar button (registered by `ChartUi` for each of the manager's favourite tools),
+ * after the favourites star.
+ */
+export function favoriteToolAction(type: string, index: number): UiActionDefinition {
+  return {
+    ...toolAction(type, 'favorites', 41 + index / 1000),
+    id: `favorite.${type}`,
+    group: 'favorites',
+    isVisible: ({ capabilities }) =>
+      type === ERASER ||
+      type === RULER ||
+      capabilities.drawings!.tools().some((t) => t.type === type),
+  };
+}
+
 function drawingToolActions(): UiActionDefinition[] {
-  return TOOLS.map(([type, category], i) => toolAction(type, category, 100 + i));
+  return [
+    ...TOOLS.map(([type, category], i) => toolAction(type, category, 100 + i)),
+    eraserAction(100 + TOOLS.length),
+    rulerAction(101 + TOOLS.length),
+  ];
 }

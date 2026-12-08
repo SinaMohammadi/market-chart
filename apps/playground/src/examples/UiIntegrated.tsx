@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chart, ChartProvider } from '@market-chart/react';
 import { createSyntheticDatafeed, datafeedSession } from '@market-chart/datafeed';
+import { createSymbolDrawings } from '@market-chart/drawing-tools';
+import type { SymbolDrawings } from '@market-chart/drawing-tools';
 import { DatafeedSeries } from '@market-chart/datafeed/react';
 import type { DatafeedState } from '@market-chart/datafeed/react';
 import {
   ChartPersistence,
   createLocalStorage,
   defaultSeriesResolver,
-  drawingsProvider,
   indicatorsProvider,
+  valueProvider,
 } from '@market-chart/persistence';
 import type { SaveStatus } from '@market-chart/persistence';
 import { UiPreferencesStore, uiPreferencesProvider, validateUiPreferences } from '@market-chart/ui';
@@ -22,7 +24,8 @@ const TIMEFRAMES = ['5m', '15m', '1h', '4h', '1D'];
 /**
  * Demo 9: everything together. A synthetic datafeed (symbol and timeframe from the header), indicators and
  * drawings, the context menu, settings, and one layout saved to localStorage: chart view, indicators, drawings
- * and interface preferences (language, toolbars, menus) through `ChartPersistence` providers.
+ * and interface preferences (language, toolbars, menus) through `ChartPersistence` providers. Each symbol keeps
+ * its own drawings (`SymbolDrawings`).
  */
 export function UiIntegratedExample() {
   return (
@@ -71,10 +74,23 @@ function Inner() {
     [symbol, timeframe, persistence, feed?.controller],
   );
   const demo = useDemoChart({ preferences, extra });
+  // Drawings per symbol: switching the symbol stores this one's drawings and shows the next one's.
+  const [symbolDrawings, setSymbolDrawings] = useState<SymbolDrawings | null>(null);
+  useEffect(() => {
+    if (!demo.drawings) return;
+    const store = createSymbolDrawings(demo.drawings);
+    setSymbolDrawings(store);
+    return () => {
+      store.destroy();
+      setSymbolDrawings(null);
+    };
+  }, [demo.drawings]);
+  useEffect(() => symbolDrawings?.setSymbol(symbol), [symbolDrawings, symbol]);
 
   useEffect(() => {
-    const { chart, indicators, drawings } = demo;
-    if (!chart || !indicators || !drawings || !feed?.series) return;
+    const { chart, indicators } = demo;
+    const store = symbolDrawings;
+    if (!chart || !indicators || !store || !feed?.series) return;
     const series = feed.series;
     const p = new ChartPersistence({
       chart,
@@ -85,7 +101,11 @@ function Inner() {
       getContext: () => ({ symbol, interval: timeframe }),
       providers: {
         indicators: indicatorsProvider(indicators, defaultSeriesResolver(chart)),
-        drawings: drawingsProvider(drawings, () => series.id),
+        drawings: valueProvider(
+          () => store.snapshot(),
+          (data) => store.load(data),
+          (onChange) => store.on('change', onChange),
+        ),
         ui: uiPreferencesProvider(preferences),
       },
     });
@@ -102,14 +122,14 @@ function Inner() {
     };
     // The layout follows the chart and its main series.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demo.chart, demo.indicators, demo.drawings, feed?.series, preferences]);
+  }, [demo.chart, demo.indicators, symbolDrawings, feed?.series, preferences]);
 
   return (
     <>
       <p className="desc">
         Layout {status}. Change language, toolbars or the sidebar in Settings, add indicators and
         drawings, then reload the page: everything comes back. Symbol and timeframe are header
-        selects backed by the datafeed.
+        selects backed by the datafeed; each symbol keeps its own drawings.
       </p>
       <ChartInterface ui={demo.ui} height={600}>
         <Chart ref={demo.setChart} height="100%">

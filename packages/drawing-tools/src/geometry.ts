@@ -110,4 +110,78 @@ export function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+/**
+ * Angle of the line from a to b in degrees, as it looks on screen: 0 to the right, positive upwards
+ * (pixel y grows downwards), in (−180, 180].
+ */
+export function lineAngle(a: Point, b: Point): number {
+  return (Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI;
+}
+
+/** Point at fraction `t` from a to b. */
+export function lerp(a: Point, b: Point, t: number): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** Distance to a closed polygon's outline; 0 inside when `filled`. */
+export function distanceToPolygon(p: Point, points: readonly Point[], filled: boolean): number {
+  if (points.length < 3) return distanceToPolyline(p, points);
+  if (filled && pointInPolygon(p, points)) return 0;
+  return distanceToPolyline(p, [...points, points[0]!]);
+}
+
+/** Even-odd test. */
+export function pointInPolygon(p: Point, points: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i]!;
+    const b = points[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+
 export const isFinitePoint = (p: Point): boolean => Number.isFinite(p.x) && Number.isFinite(p.y);
+
+/** Points per window of `simplifyPath`. */
+export const SIMPLIFY_WINDOW = 512;
+
+/**
+ * Indices of the points kept when `points` is simplified so that no dropped point lies farther than
+ * `tolerance` px from the kept path (Ramer–Douglas–Peucker, with an explicit stack so long strokes cannot
+ * overflow the call stack). The first and last points are always kept. Long paths are simplified in windows of
+ * `SIMPLIFY_WINDOW` points (whose ends are kept too), so a path where every point is a corner costs time in
+ * proportion to its length rather than its square.
+ */
+export function simplifyPath(points: readonly Point[], tolerance: number): number[] {
+  const n = points.length;
+  if (n <= 2) return points.map((_, i) => i);
+  const keep = new Uint8Array(n);
+  const stack: number[] = [];
+  for (let start = 0; start < n - 1; start += SIMPLIFY_WINDOW) {
+    const end = Math.min(n - 1, start + SIMPLIFY_WINDOW);
+    keep[start] = 1;
+    keep[end] = 1;
+    stack.push(start, end);
+  }
+  while (stack.length) {
+    const last = stack.pop()!;
+    const first = stack.pop()!;
+    let worst = -1;
+    let worstDistance = tolerance;
+    for (let i = first + 1; i < last; i++) {
+      const d = distanceToSegment(points[i]!, points[first]!, points[last]!);
+      if (d > worstDistance) {
+        worstDistance = d;
+        worst = i;
+      }
+    }
+    if (worst < 0) continue;
+    keep[worst] = 1;
+    stack.push(first, worst, worst, last);
+  }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(i);
+  return out;
+}

@@ -36,7 +36,7 @@ packages/
   testing/        @market-chart/testing        deterministic synthetic datasets, test helpers
   charts/         @market-chart/charts         chart-type transforms, custom renderers, profiles, order flow
   indicators/     @market-chart/indicators     indicator engine, 45 built-ins, chart manager; "./react" hooks
-  drawing-tools/  @market-chart/drawing-tools  drawing manager, 42 tools, history, persistence; "./react" hooks
+  drawing-tools/  @market-chart/drawing-tools  drawing manager, 83 tools, history, persistence; "./react" hooks
   plugins/        @market-chart/plugins        (planned) first-party plugins (watermark, legends, …)
   datafeed/       @market-chart/datafeed       Datafeed contract, static/REST/WS/SSE/synthetic adapters, CSV/JSON, chart binding; "./react"
   themes/         @market-chart/themes         (planned) extra themes; dark/light ship in core
@@ -269,6 +269,13 @@ definition (schema + outputs + create)  ──►  IndicatorRunner  ──►  I
   (pane and price scale). Times snap to bar centres through the time scale's logical index and may lie beyond the data.
 - **Tools** are stateless definitions: `draw`, `distance` (hit testing), and optionally `handles`, `moveHandle`,
   `seed` (one-click tools) and `compute` (data-derived values, cached by drawing identity and data version).
+  `styleFields` tells a style dialog which groups of fields the tool uses (line, fill, text, labels, extend, levels).
+- **Words on the chart**: tools draw words (bars, angle, length, duration units, head and shoulders parts) from `view.texts`, which the manager
+  fills from `setTexts` (the ui package passes its translations), and numbers through `view.localizeDigits` (the
+  chart's `localization.localizeNumbers`). Every label goes through `safeText`, so application text cannot carry
+  control or bidi-control characters onto the canvas. In a right-to-left chart a label's parts are laid out
+  from the right; parts without right-to-left letters (numbers, including the Arabic decimal, thousands and
+  percent signs) are drawn left to right, so level numbers and signs keep their order.
 - **Input**: a plugin input handler (core `addInputHandler`) captures gestures before the chart pans, so drawing
   and panning never conflict; uncaptured clicks fall through to the chart. A touch held still on a drawing
   becomes a context-menu request through the handler's `longPress` (with `interaction.touchContextMenu`);
@@ -276,6 +283,13 @@ definition (schema + outputs + create)  ──►  IndicatorRunner  ──►  I
 - **Rendering**: per-pane layers. Resting drawings are on the `above` layer of the main surface; the draft and the
   drawings being dragged are on the `top` layer, repainted with overlay-only redraws.
 - **History**: change sets of `{ before, after }` record pairs (records are immutable), one per user action.
+  A push may carry a merge key: pushes with the same key less than a second apart become one step (arrow-key
+  nudges). An Alt+drag adds its copies outside the history and records them as one step when the drag ends.
+- **Workflow state** lives in the manager but outside the drawings: lock-all and hide-all are view modes (not
+  saved, not undone; `modeChange`), while favourite tools, per-tool default styles and style templates are plain
+  JSON (`toolPreferences()`, `preferencesChange`) that the ui package keeps in its versioned preferences.
+  `SymbolDrawings` sits on top of one manager: it stores `list()` per symbol on every change and `load`s the next
+  symbol's drawings with a fresh history.
 - **Persistence**: `{ version, drawings }` snapshots, validated record by record, with a migration table.
 
 ## 9. Advanced features
@@ -541,7 +555,7 @@ scale (`rebasedScale`), so painters, labels, hit tests and the series API need n
 | Foundation                    | monorepo, core model, Canvas renderer, time/price scales, candlestick/bar/line/area/histogram, pan/zoom/crosshair, React bindings, static SSR chart                                                                                                                           | done    |
 | Professional engine           | left scales, label collision, per-series formatters, pane resize, kinetic scroll, keyboard, touch crosshair, crosshair API                                                                                                                                                    | done    |
 | Indicators                    | engine, incremental calculation, 44 standard indicators, chart manager, React bindings, serialisation                                                                                                                                                                         | done    |
-| Drawing tools                 | input handlers, drawing manager, 42 tools, selection, magnet, undo/redo, clipboard, persistence                                                                                                                                                                               | done    |
+| Drawing tools                 | input handlers, drawing manager, 83 tools, selection, magnet, undo/redo, clipboard, persistence                                                                                                                                                                               | done    |
 | Advanced features             | custom series, sync, layouts, advanced chart types, volume/market profile, order flow, heatmap, plugin versions                                                                                                                                                               | done    |
 | Data and persistence          | datafeed contract and adapters, chart binding with pagination, storage adapters, schemas and migrations, autosave, conflicts, cross-tab sync, workspaces, import/export                                                                                                       | done    |
 | SSR and performance           | import-safety and hydration tests, ProgressiveChart, Next.js App Router example, benchmarks (100K/500K/1M), memory profiling, columnar data paths                                                                                                                             | done    |

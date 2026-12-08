@@ -406,14 +406,19 @@ describe('DrawingManager', () => {
   });
 
   it('renders every tool and removes drawings with their series', () => {
-    const anchors: Anchor[] = [110, 130, 120, 150, 140, 170].map((b) => ({
+    const anchors: Anchor[] = [110, 130, 120, 150, 140, 170, 160].map((b) => ({
       time: bars[b]!.time,
       price: mid(b),
     }));
     const errors = vi.fn();
     manager.on('error', errors);
     for (const tool of builtInTools)
-      manager.add({ type: tool.type, points: anchors.slice(0, tool.points), text: 'x' });
+      manager.add({
+        type: tool.type,
+        // Pane-space tools take fractions of the pane.
+        points: tool.space === 'pane' ? [{ time: 0.5, price: 0.5 }] : anchors.slice(0, tool.points),
+        text: 'x',
+      });
     manager.select(manager.list().map((d) => d.id));
     chart.render();
     expect(errors).toHaveBeenCalledTimes(0);

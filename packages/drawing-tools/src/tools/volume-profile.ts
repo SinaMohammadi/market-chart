@@ -1,6 +1,16 @@
+import type { Box } from '../geometry.js';
 import { distanceToBox, distanceToSegment } from '../geometry.js';
 import { label, line, stroke, withAlpha } from '../render.js';
-import type { Anchor, DrawingDataAccess, DrawingToolDefinition, Point } from '../types.js';
+import { drawnText } from '../texts.js';
+import type {
+  Anchor,
+  DrawState,
+  Drawing,
+  DrawingDataAccess,
+  DrawingToolDefinition,
+  DrawingView,
+  Point,
+} from '../types.js';
 import { project } from './common.js';
 
 /** Rows of the profile and the share of volume in the value area. */
@@ -82,6 +92,77 @@ function range(points: readonly Point[]): { x0: number; x1: number } {
   return { x0: Math.min(points[0]!.x, points[1]!.x), x1: Math.max(points[0]!.x, points[1]!.x) };
 }
 
+/** The box a profile fills between `x0` and `x1`, from its lowest to its highest price. */
+export function profileBox(
+  view: DrawingView,
+  profile: RangeVolumeProfile,
+  x0: number,
+  x1: number,
+): Box {
+  const yTop = view.priceToY(profile.high);
+  const yBottom = view.priceToY(profile.low);
+  return { left: x0, right: x1, top: Math.min(yTop, yBottom), bottom: Math.max(yTop, yBottom) };
+}
+
+/**
+ * Draws a profile in the box from `x0` to `x1`: up and down volume rows from the left edge (the value area
+ * stronger), the point of control across the box with its price, and a dashed outline when selected or hovered.
+ */
+export function drawVolumeProfile(
+  ctx: CanvasRenderingContext2D,
+  d: Drawing,
+  view: DrawingView,
+  state: DrawState,
+  profile: RangeVolumeProfile,
+  x0: number,
+  x1: number,
+): void {
+  const box = profileBox(view, profile, x0, x1);
+  if (d.style.fillColor !== 'transparent') {
+    ctx.fillStyle = d.style.fillColor;
+    ctx.fillRect(x0, box.top, x1 - x0, box.bottom - box.top);
+  }
+  const rows = profile.up.length;
+  let max = 0;
+  for (let i = 0; i < rows; i++) max = Math.max(max, profile.up[i]! + profile.down[i]!);
+  const width = (x1 - x0) * WIDTH;
+  for (let i = 0; i < rows; i++) {
+    const total = profile.up[i]! + profile.down[i]!;
+    if (total <= 0 || max <= 0) continue;
+    const top = view.priceToY(profile.low + (i + 1) * profile.rowSize);
+    const bottom = view.priceToY(profile.low + i * profile.rowSize);
+    const h = Math.max(1, Math.abs(bottom - top) - 1);
+    const y = Math.min(top, bottom);
+    const inArea = i >= profile.valueAreaLow && i <= profile.valueAreaHigh;
+    const alpha = inArea ? 0.6 : 0.28;
+    const upW = (profile.up[i]! / max) * width;
+    const downW = (profile.down[i]! / max) * width;
+    ctx.fillStyle = `rgba(38, 166, 154, ${alpha})`;
+    ctx.fillRect(x0, y, upW, h);
+    ctx.fillStyle = `rgba(239, 83, 80, ${alpha})`;
+    ctx.fillRect(x0 + upW, y, downW, h);
+  }
+  // Point of control across the whole range.
+  const pocPrice = profile.low + (profile.poc + 0.5) * profile.rowSize;
+  const yPoc = view.priceToY(pocPrice);
+  stroke(ctx, { ...d.style, lineStyle: 'solid' }, state);
+  line(ctx, { x: x0, y: yPoc }, { x: x1, y: yPoc });
+  if (d.style.showLabels)
+    label(ctx, drawnText(view, view.formatPrice(pocPrice)), x1 + 4, yPoc, {
+      color: d.style.lineColor,
+      fontSize: d.style.fontSize,
+      align: 'left',
+      baseline: 'middle',
+    });
+  if (state.selected || state.hovered) {
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = withAlpha(d.style.lineColor, 0.7);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, box.top, x1 - x0, box.bottom - box.top);
+    ctx.setLineDash([]);
+  }
+}
+
 /**
  * Fixed range volume profile: the volume at each price between two times, drawn from the left anchor. Drag
  * the anchors to change the range; the profile follows new and corrected bars.
@@ -104,62 +185,12 @@ export const fixedRangeVolumeProfile: DrawingToolDefinition<RangeVolumeProfile |
       return;
     }
     const { x0, x1 } = range(pts);
-    const yTop = view.priceToY(profile.high);
-    const yBottom = view.priceToY(profile.low);
-    if (d.style.fillColor !== 'transparent') {
-      ctx.fillStyle = d.style.fillColor;
-      ctx.fillRect(x0, Math.min(yTop, yBottom), x1 - x0, Math.abs(yBottom - yTop));
-    }
-    const rows = profile.up.length;
-    let max = 0;
-    for (let i = 0; i < rows; i++) max = Math.max(max, profile.up[i]! + profile.down[i]!);
-    const width = (x1 - x0) * WIDTH;
-    for (let i = 0; i < rows; i++) {
-      const total = profile.up[i]! + profile.down[i]!;
-      if (total <= 0 || max <= 0) continue;
-      const top = view.priceToY(profile.low + (i + 1) * profile.rowSize);
-      const bottom = view.priceToY(profile.low + i * profile.rowSize);
-      const h = Math.max(1, Math.abs(bottom - top) - 1);
-      const y = Math.min(top, bottom);
-      const inArea = i >= profile.valueAreaLow && i <= profile.valueAreaHigh;
-      const alpha = inArea ? 0.6 : 0.28;
-      const upW = (profile.up[i]! / max) * width;
-      const downW = (profile.down[i]! / max) * width;
-      ctx.fillStyle = `rgba(38, 166, 154, ${alpha})`;
-      ctx.fillRect(x0, y, upW, h);
-      ctx.fillStyle = `rgba(239, 83, 80, ${alpha})`;
-      ctx.fillRect(x0 + upW, y, downW, h);
-    }
-    // Point of control across the whole range.
-    const pocPrice = profile.low + (profile.poc + 0.5) * profile.rowSize;
-    const yPoc = view.priceToY(pocPrice);
-    stroke(ctx, { ...d.style, lineStyle: 'solid' }, state);
-    line(ctx, { x: x0, y: yPoc }, { x: x1, y: yPoc });
-    if (d.style.showLabels)
-      label(ctx, view.formatPrice(pocPrice), x1 + 4, yPoc, {
-        color: d.style.lineColor,
-        fontSize: d.style.fontSize,
-        align: 'left',
-        baseline: 'middle',
-      });
-    if (state.selected || state.hovered) {
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = withAlpha(d.style.lineColor, 0.7);
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x0, Math.min(yTop, yBottom), x1 - x0, Math.abs(yBottom - yTop));
-      ctx.setLineDash([]);
-    }
+    drawVolumeProfile(ctx, d, view, state, profile, x0, x1);
   },
   distance(d, view, x, y, profile) {
     const pts = project(d, view);
     if (!profile) return distanceToSegment({ x, y }, pts[0]!, pts[1]!);
     const { x0, x1 } = range(pts);
-    const yTop = view.priceToY(profile.high);
-    const yBottom = view.priceToY(profile.low);
-    return distanceToBox(
-      { x, y },
-      { left: x0, right: x1, top: Math.min(yTop, yBottom), bottom: Math.max(yTop, yBottom) },
-      true,
-    );
+    return distanceToBox({ x, y }, profileBox(view, profile, x0, x1), true);
   },
 };

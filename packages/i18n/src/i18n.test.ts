@@ -13,6 +13,119 @@ describe('dictionaries', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
     expect(new I18n().missingKeys('fa')).toEqual([]);
   });
+
+  it('translates the line-tools batch names and drawing texts, keeping placeholders', () => {
+    const keys = [
+      'tool.info-line',
+      'tool.trend-angle',
+      'tool.cross-line',
+      'tool.flat-top-bottom',
+      'tool.disjoint-channel',
+      'tool.inside-pitchfork',
+      'tool.pitchfan',
+      'style.extendLeft',
+      'style.extendRight',
+      'style.levels',
+    ] as const;
+    for (const dict of [fa, ar]) {
+      for (const key of keys) expect(dict[key], key).not.toBe(en[key]);
+      expect(dict['drawingText.bars']).toContain('{count}');
+      expect(dict['drawingText.days']).toContain('{n}');
+      expect(dict['drawingText.angle']).toContain('{value}');
+    }
+  });
+
+  it('translates the Fibonacci and cycles batch names', () => {
+    const keys = [
+      'tool.speed-resistance-fan',
+      'tool.speed-resistance-arcs',
+      'tool.fib-circles',
+      'tool.fib-spiral',
+      'tool.fib-trend-time',
+      'tool.time-cycles',
+      'tool.sine-line',
+    ] as const;
+    for (const key of keys) expect(en[key], key).toBeTruthy();
+    for (const dict of [fa, ar]) for (const key of keys) expect(dict[key], key).not.toBe(en[key]);
+  });
+
+  it('translates the chart patterns batch names and part names', () => {
+    const keys = [
+      'tool.xabcd-pattern',
+      'tool.cypher-pattern',
+      'tool.abcd-pattern',
+      'tool.three-drives-pattern',
+      'tool.head-and-shoulders',
+      'tool.triangle-pattern',
+      'drawingText.leftShoulder',
+      'drawingText.head',
+      'drawingText.rightShoulder',
+    ] as const;
+    for (const key of keys) expect(en[key], key).toBeTruthy();
+    for (const dict of [fa, ar]) for (const key of keys) expect(dict[key], key).not.toBe(en[key]);
+  });
+
+  it('translates the shapes and freehand batch names, the eraser and the freehand group', () => {
+    const keys = [
+      'toolCategory.freehand',
+      'tool.triangle',
+      'tool.rotated-rectangle',
+      'tool.polyline',
+      'tool.path',
+      'tool.arc',
+      'tool.curve',
+      'tool.double-curve',
+      'tool.brush',
+      'tool.highlighter',
+      'tool.eraser',
+    ] as const;
+    for (const key of keys) expect(en[key as keyof typeof en], key).toBeTruthy();
+    for (const dict of [fa, ar])
+      for (const key of keys) {
+        const value = (dict as Record<string, unknown>)[key];
+        expect(typeof value, key).toBe('string');
+        expect(value, key).not.toBe(en[key as keyof typeof en]);
+      }
+  });
+
+  it('translates the annotations batch names', () => {
+    const keys = [
+      'tool.anchored-text',
+      'tool.comment',
+      'tool.signpost',
+      'tool.flag-mark',
+      'tool.arrow-mark-up',
+      'tool.arrow-mark-down',
+      'tool.price-note',
+    ] as const;
+    for (const key of keys) expect(en[key as keyof typeof en], key).toBeTruthy();
+    for (const dict of [fa, ar])
+      for (const key of keys) {
+        const value = (dict as Record<string, unknown>)[key];
+        expect(typeof value, key).toBe('string');
+        expect(value, key).not.toBe(en[key as keyof typeof en]);
+      }
+  });
+
+  it('translates the measure and projection batch names and the forecast words', () => {
+    const keys = [
+      'tool.bars-pattern',
+      'tool.projection',
+      'tool.forecast',
+      'tool.anchored-vwap',
+      'tool.anchored-volume-profile',
+      'tool.ruler',
+      'drawingText.reached',
+      'drawingText.missed',
+    ] as const;
+    for (const key of keys) expect(en[key as keyof typeof en], key).toBeTruthy();
+    for (const dict of [fa, ar])
+      for (const key of keys) {
+        const value = (dict as Record<string, unknown>)[key];
+        expect(typeof value, key).toBe('string');
+        expect(value, key).not.toBe(en[key as keyof typeof en]);
+      }
+  });
 });
 
 describe('I18n', () => {

@@ -62,7 +62,7 @@ export const App = () => (
 - context menu;
 - settings dialog;
 - object tree and data window panels;
-- indicator and drawing dialogs;
+- indicator and drawing dialogs (the drawing dialog also saves, applies and deletes style templates and sets the tool's default style);
 - notifications and keyboard shortcuts.
 
 Each part can be switched off (`header`, `sidebar`, `contextMenu`, `panels`, `dialogs`) or used on its own.
@@ -101,6 +101,9 @@ ui.setCapabilities({
 the time zone the user picks under Language → Session time zone (the exchange's, the chart's, this computer's,
 or `applicationTimeZone` when the application sets one). `ui.session()` returns it. `<ChartInterface>` itself provides `openSettings`,
 `panels`, `indicatorSettings`, `drawingProperties` and `editDrawingText`.
+
+With a `drawings` capability, the UI passes the words drawing tools draw on the chart (bars, angle, length,
+duration units, head and shoulders parts; `drawingText.*` keys) to `DrawingManager.setTexts` whenever the language changes.
 
 ## Context menus
 
@@ -226,7 +229,10 @@ do not fit go into a "More" menu, taken first from the end of the start section 
 the end section.
 
 **Sidebar.** Drawing tools are grouped by category into flyouts, and each button shows the active or last
-used tool. Panel toggles open the object tree and data window. The sidebar has these modes:
+used tool. The star lists every tool to add to or remove from the favourites, and each favourite tool gets its
+own button next to it (also from a drawing's context menu). "Lock all drawings" and "Hide all drawings" toggle
+the drawing manager's lock-all and hide-all modes. Panel toggles open the object tree and data window. The
+sidebar has these modes:
 
 - `expanded` (labels shown);
 - `collapsed` (icons only);
@@ -311,20 +317,21 @@ The object tree panel (sidebar → Object tree) lists:
 
 - **series**, each with its last value and a show/hide button;
 - **indicators**, each with show/hide, settings and remove buttons;
-- **drawings**, each with select, show/hide, lock, properties and delete buttons;
+- **drawings**, each with select, show/hide, lock, properties and delete buttons (the properties dialog shows the
+  groups the tool lists in `styleFields`: line, fill, text, labels, extend left/right, levels);
 - the **price labels**: toggles plus the current high/low and previous-close values.
 
 ## Built-in actions
 
-| Area       | Action ids                                                                                                                                                                                                                                                                                      |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chart      | `chart.resetView` (Alt+R), `chart.fitContent`, `pane.resetHeights`, `chart.addIndicator`, `chart.addDrawing`, `chart.crosshairMode`, `chart.chartType`, `chart.timeframe`, `chart.theme`, `chart.legend`, `chart.priceLabels`, `chart.settings`, `chart.exportImage`, `chart.exportData`        |
-| Data point | `point.viewOhlc`, `point.copyPrice`, `point.copyTimestamp`, `point.horizontalLine`, `point.createAlert`, `point.inspect`                                                                                                                                                                        |
-| Drawing    | `drawing.edit`, `drawing.properties`, `drawing.duplicate` (Mod+D), `drawing.copy`, `drawing.paste`, `drawing.lock`, `drawing.visibility`, `drawing.bringToFront`, `drawing.sendToBack`, `drawing.group`, `drawing.ungroup`, `drawing.delete` (Delete)                                           |
-| Indicator  | `indicator.settings`, `indicator.appearance`, `indicator.duplicate`, `indicator.visibility`, `indicator.moveToPane`, `indicator.reset`, `indicator.remove`                                                                                                                                      |
-| Axes       | `axis.resetScale`, `axis.autoScale`, `axis.invert`, `axis.scaleMode`, `axis.resetTime`, `axis.timeVisible`, `axis.settings`                                                                                                                                                                     |
-| Header     | `header.symbol`, `header.compare`, `header.indicators`, `header.drawingTools`, `header.undo` (Mod+Z), `header.redo` (Mod+Shift+Z), `header.saveLayout` (Mod+S), `header.loadWorkspace`, `header.language`, `header.settings`, `header.screenshot` (Alt+S), `header.export`, `header.fullscreen` |
-| Sidebar    | `sidebar.cursor` (Escape), `sidebar.crosshair`, `tool.<type>` for each of the 42 drawing tools, `sidebar.magnet`, `sidebar.removeAll`, `sidebar.<panel>`                                                                                                                                        |
+| Area       | Action ids                                                                                                                                                                                                                                                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chart      | `chart.resetView` (Alt+R), `chart.fitContent`, `pane.resetHeights`, `chart.addIndicator`, `chart.addDrawing`, `chart.crosshairMode`, `chart.chartType`, `chart.timeframe`, `chart.theme`, `chart.legend`, `chart.priceLabels`, `chart.settings`, `chart.exportImage`, `chart.exportData`                                                 |
+| Data point | `point.viewOhlc`, `point.copyPrice`, `point.copyTimestamp`, `point.horizontalLine`, `point.createAlert`, `point.inspect`                                                                                                                                                                                                                 |
+| Drawing    | `drawing.edit`, `drawing.properties`, `drawing.duplicate` (Mod+D), `drawing.copy`, `drawing.paste`, `drawing.favorite`, `drawing.templates`, `drawing.align` (two or more selected), `drawing.lock`, `drawing.visibility`, `drawing.bringToFront`, `drawing.sendToBack`, `drawing.group`, `drawing.ungroup`, `drawing.delete` (Delete)   |
+| Indicator  | `indicator.settings`, `indicator.appearance`, `indicator.duplicate`, `indicator.visibility`, `indicator.moveToPane`, `indicator.reset`, `indicator.remove`                                                                                                                                                                               |
+| Axes       | `axis.resetScale`, `axis.autoScale`, `axis.invert`, `axis.scaleMode`, `axis.resetTime`, `axis.timeVisible`, `axis.settings`                                                                                                                                                                                                              |
+| Header     | `header.symbol`, `header.compare`, `header.indicators`, `header.drawingTools`, `header.undo` (Mod+Z), `header.redo` (Mod+Shift+Z), `header.saveLayout` (Mod+S), `header.loadWorkspace`, `header.language`, `header.settings`, `header.screenshot` (Alt+S), `header.export`, `header.fullscreen`                                          |
+| Sidebar    | `sidebar.cursor` (Escape), `sidebar.crosshair`, `sidebar.favorites`, `favorite.<type>` (one per favourite tool), `tool.<type>` for 76 of the 83 built-in drawing tools (add the others with `toolAction()`), `tool.eraser`, `tool.ruler`, `sidebar.magnet`, `sidebar.lockAll`, `sidebar.hideAll`, `sidebar.removeAll`, `sidebar.<panel>` |
 
 `builtins: { exclude: ['header.compare'] }` leaves some out, and `builtins: false` leaves out all of them.
 `Mod` is ⌘ on Apple platforms and Ctrl elsewhere.
@@ -353,10 +360,14 @@ preferences.reset(['locale']);                           // restore defaults, ke
 
 The stored preferences cover the language, direction, numerals, local digits on the axes, theme and density.
 They also cover header visibility, sidebar position and mode, action placements, hidden context-menu actions,
-custom shortcuts, the legend fields and the price labels.
+custom shortcuts, the legend fields and the price labels, symbol and trade settings, and the drawing manager's
+favourite tools, default styles and style templates (`drawingTools`: the manager's `toolPreferences()`, kept in
+step both ways and checked by the manager when loaded; at most `MAX_DRAWING_TOOL_PREFERENCES_SIZE` = 512 KB).
+With nothing stored yet, the manager's own favourites and styles are taken over.
 
-The data is versioned (`UI_PREFERENCES_VERSION`, now 2; version 1 data gains the legend and price-label
-defaults when it is loaded). Every load and import is
+The data is versioned (`UI_PREFERENCES_VERSION`, now 4). Older data gains the newer fields' defaults when it is
+loaded (version 2 the legend and price labels, version 3 symbols, trade and extensions, version 4 the drawing
+tools). Every load and import is
 validated, and invalid entries are dropped instead of failing. To keep the interface in the same saved layout
 as the chart, add `uiPreferencesProvider(preferences)` to a `ChartPersistence`'s providers.
 

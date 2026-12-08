@@ -59,6 +59,47 @@ export function drawingToolItems(ctx: ActionContext): SubmenuItem[] {
   }));
 }
 
+/** `ERASER_TOOL` and `RULER_TOOL` of drawing-tools (ui only imports its types): manager modes, not tools. */
+export const ERASER = 'eraser';
+export const RULER = 'ruler';
+
+/** The label of a drawing tool or mode: its translation key, else its registered name. */
+export function toolLabel(ctx: ActionContext, type: string): string {
+  return ctx.i18n.has(`tool.${type}`)
+    ? `tool.${type}`
+    : (ctx.capabilities.drawings?.tools().find((t) => t.type === type)?.name ?? type);
+}
+
+/** Every tool and mode by category, checked when it is a favourite; choosing one adds or removes it. */
+export function favoriteToolItems(ctx: ActionContext): SubmenuItem[] {
+  const drawings = ctx.capabilities.drawings;
+  if (!drawings) return [];
+  const favorites = new Set(drawings.favoriteTools());
+  const tools: { type: string; category: string }[] = [
+    ...drawings.tools().map((t) => ({ type: t.type, category: t.category as string })),
+    { type: ERASER, category: 'freehand' },
+    { type: RULER, category: 'measure' },
+  ];
+  const byCategory = new Map<string, SubmenuItem[]>();
+  for (const { type, category } of tools) {
+    let list = byCategory.get(category);
+    if (!list) byCategory.set(category, (list = []));
+    list.push({
+      id: type,
+      label: toolLabel(ctx, type),
+      icon: toolIcon(type),
+      checked: favorites.has(type),
+      run: () => drawings.setFavoriteTool(type, !favorites.has(type)),
+    });
+  }
+  return [...byCategory].map(([category, children]) => ({
+    id: `category-${category}`,
+    label: ctx.i18n.has(`toolCategory.${category}`) ? `toolCategory.${category}` : category,
+    icon: toolIcon(children[0]!.id),
+    children,
+  }));
+}
+
 /** Indicators grouped by category; selecting one adds it to the main series. */
 export function indicatorItems(ctx: ActionContext): SubmenuItem[] {
   const indicators = ctx.capabilities.indicators;
@@ -116,9 +157,54 @@ const TOOL_ICONS: Record<string, string> = {
   'elliott-impulse': 'pattern',
   'elliott-correction': 'pattern',
   'cyclic-lines': 'pattern',
+  'info-line': 'tool-info',
+  'trend-angle': 'tool-angle',
+  'cross-line': 'tool-cross',
+  'flat-top-bottom': 'tool-flat',
+  'disjoint-channel': 'tool-disjoint',
+  'inside-pitchfork': 'pitchfork',
+  pitchfan: 'pitchfan',
+  'speed-resistance-fan': 'tool-speed-fan',
+  'speed-resistance-arcs': 'tool-speed-arcs',
+  'fib-circles': 'tool-fib-circles',
+  'fib-spiral': 'tool-spiral',
+  'fib-trend-time': 'tool-fib-time',
+  'time-cycles': 'tool-cycles',
+  'sine-line': 'tool-sine',
+  'xabcd-pattern': 'tool-xabcd',
+  'cypher-pattern': 'tool-cypher',
+  'abcd-pattern': 'tool-abcd',
+  'three-drives-pattern': 'tool-drives',
+  'head-and-shoulders': 'tool-head-shoulders',
+  'triangle-pattern': 'tool-triangle',
+  triangle: 'tool-triangle-shape',
+  'rotated-rectangle': 'tool-rotated-rect',
+  polyline: 'tool-polyline',
+  path: 'tool-path',
+  arc: 'tool-arc',
+  curve: 'tool-curve',
+  'double-curve': 'tool-double-curve',
+  brush: 'tool-brush',
+  highlighter: 'tool-highlighter',
+  eraser: 'tool-eraser',
+  'anchored-text': 'tool-anchored-text',
+  comment: 'tool-comment',
+  signpost: 'tool-signpost',
+  'flag-mark': 'tool-flag-mark',
+  'arrow-mark-up': 'tool-arrow-mark-up',
+  'arrow-mark-down': 'tool-arrow-mark-down',
+  'price-note': 'tool-price-note',
+  'bars-pattern': 'tool-bars-pattern',
+  projection: 'tool-projection',
+  forecast: 'tool-forecast',
+  'anchored-vwap': 'tool-anchored-vwap',
+  'anchored-volume-profile': 'tool-anchored-volume-profile',
+  ruler: 'tool-measure-ruler',
 };
 
 export function toolIcon(type: string): string {
+  const icon = TOOL_ICONS[type];
+  if (icon) return icon;
   if (type.startsWith('fib-')) return 'fib';
-  return TOOL_ICONS[type] ?? 'pencil';
+  return 'pencil';
 }

@@ -53,7 +53,7 @@ const examples: Example[] = [
     id: 'ui-integrated',
     title: 'Complete interface',
     description:
-      'Header, sidebar, context menus, settings, language and a datafeed together; indicators, drawings and interface preferences are saved with the layout (reload to see them restored).',
+      'Header, sidebar, context menus, settings, language and a datafeed together; indicators, drawings (kept per symbol) and interface preferences are saved with the layout (reload to see them restored).',
     component: UiIntegratedExample,
   },
   {
@@ -144,7 +144,7 @@ const examples: Example[] = [
     id: 'drawings',
     title: 'Drawing tools',
     description:
-      '42 drawing tools from @market-chart/drawing-tools with selection, dragging, handles, magnet, undo/redo, copy/paste, locking, grouping, z-order and JSON save/load. The toolbar is app code built on the headless useDrawingToolbar hook.',
+      '83 drawing tools from @market-chart/drawing-tools with selection, dragging, handles, magnet, undo/redo, copy/paste, duplicate, align, keyboard nudge, locking, lock/hide all, favorites, grouping, z-order and JSON save/load. The toolbar is app code built on the headless useDrawingToolbar hook.',
     component: DrawingsExample,
   },
   {

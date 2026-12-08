@@ -208,6 +208,220 @@ describe('ChartUi context menu', () => {
   });
 });
 
+describe('ChartUi drawing tools: lines batch', () => {
+  it('offers the new tools in the sidebar, translated, and passes drawing texts to the manager', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const group = (id: string) => ui.sidebar().find((g) => g.id === id)!.items;
+    const ids = (id: string) => group(id).map((i) => i.action.id);
+    expect(ids('tools.lines')).toEqual(
+      expect.arrayContaining(['tool.info-line', 'tool.trend-angle', 'tool.cross-line']),
+    );
+    expect(ids('tools.shapes')).toEqual(
+      expect.arrayContaining(['tool.flat-top-bottom', 'tool.disjoint-channel']),
+    );
+    expect(ids('tools.patterns')).toEqual(
+      expect.arrayContaining(['tool.inside-pitchfork', 'tool.pitchfan']),
+    );
+    const infoLine = () => group('tools.lines').find((i) => i.action.id === 'tool.info-line')!;
+    expect(ui.label(infoLine().action)).toBe('Info Line');
+    expect(drawings.texts().bars).toBe('{count} bars');
+    preferences.update({ locale: 'fa' });
+    expect(ui.label(infoLine().action)).toBe(i18n.t('tool.info-line'));
+    expect(ui.label(infoLine().action)).not.toBe('Info Line');
+    expect(drawings.texts().bars).toBe(i18n.t('drawingText.bars'));
+    expect(drawings.texts().bars).toContain('{count}');
+    expect(drawings.texts().bars).not.toBe('{count} bars');
+    preferences.update({ locale: 'ar' });
+    expect(drawings.texts().bars).toBe(i18n.t('drawingText.bars'));
+    preferences.update({ locale: 'en' });
+    expect(drawings.texts().bars).toBe('{count} bars');
+  });
+});
+
+describe('ChartUi drawing tools: Fibonacci and cycles batch', () => {
+  it('offers the new tools in the sidebar with icons, translated', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const group = (id: string) => ui.sidebar().find((g) => g.id === id)!.items;
+    const ids = (id: string) => group(id).map((i) => i.action.id);
+    const fib = [
+      'tool.speed-resistance-fan',
+      'tool.speed-resistance-arcs',
+      'tool.fib-circles',
+      'tool.fib-spiral',
+      'tool.fib-trend-time',
+    ];
+    expect(ids('tools.fibonacci')).toEqual(expect.arrayContaining(fib));
+    expect(ids('tools.patterns')).toEqual(
+      expect.arrayContaining(['tool.time-cycles', 'tool.sine-line']),
+    );
+    const item = (groupId: string, id: string) => group(groupId).find((i) => i.action.id === id)!;
+    const icons = new Set(
+      [
+        ...fib.map((id) => item('tools.fibonacci', id)),
+        item('tools.patterns', 'tool.time-cycles'),
+        item('tools.patterns', 'tool.sine-line'),
+      ].map((i) => i.action.icon),
+    );
+    expect(icons.size).toBe(7);
+    expect(ui.label(item('tools.patterns', 'tool.sine-line').action)).toBe('Sine Line');
+    preferences.update({ locale: 'fa' });
+    expect(ui.label(item('tools.patterns', 'tool.sine-line').action)).toBe(
+      i18n.t('tool.sine-line'),
+    );
+    expect(ui.label(item('tools.patterns', 'tool.sine-line').action)).not.toBe('Sine Line');
+  });
+});
+
+describe('ChartUi drawing tools: chart patterns batch', () => {
+  it('offers the patterns in the sidebar and passes their part names to the manager', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const items = ui.sidebar().find((g) => g.id === 'tools.patterns')!.items;
+    const types = [
+      'xabcd-pattern',
+      'cypher-pattern',
+      'abcd-pattern',
+      'three-drives-pattern',
+      'head-and-shoulders',
+      'triangle-pattern',
+    ];
+    const found = types.map((type) => items.find((i) => i.action.id === `tool.${type}`));
+    expect(found.every(Boolean)).toBe(true);
+    expect(new Set(found.map((i) => i!.action.icon)).size).toBe(types.length);
+    expect(drawings.texts().head).toBe('Head');
+    preferences.update({ locale: 'fa' });
+    expect(drawings.texts().head).toBe(i18n.t('drawingText.head'));
+    expect(drawings.texts().leftShoulder).toBe(i18n.t('drawingText.leftShoulder'));
+    expect(drawings.texts().head).not.toBe('Head');
+  });
+});
+
+describe('ChartUi drawing tools: shapes and freehand batch', () => {
+  it('offers the shapes, the path, the freehand group and the eraser with their own icons', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const sidebar = ui.sidebar();
+    const ids = (group: string) =>
+      sidebar.find((g) => g.id === group)!.items.map((i) => i.action.id);
+    expect(ids('tools.shapes')).toEqual(
+      expect.arrayContaining([
+        'tool.triangle',
+        'tool.rotated-rectangle',
+        'tool.polyline',
+        'tool.arc',
+        'tool.curve',
+        'tool.double-curve',
+      ]),
+    );
+    expect(ids('tools.lines')).toContain('tool.path');
+    expect(ids('tools.freehand')).toEqual(['tool.brush', 'tool.highlighter', 'tool.eraser']);
+    const actions = sidebar.flatMap((g) => g.items.map((i) => i.action));
+    const types = [
+      'triangle',
+      'rotated-rectangle',
+      'polyline',
+      'path',
+      'arc',
+      'curve',
+      'double-curve',
+      'brush',
+      'highlighter',
+      'eraser',
+    ];
+    const icons = types.map((t) => actions.find((a) => a.id === `tool.${t}`)!.icon);
+    expect(new Set(icons).size).toBe(types.length);
+    expect(icons).not.toContain('pencil');
+    expect(icons).not.toContain('tool-triangle');
+
+    const eraser = actions.find((a) => a.id === 'tool.eraser')!;
+    expect(ui.label(eraser)).toBe('Eraser');
+    eraser.run!(ui.context());
+    expect(drawings.activeTool()).toBe('eraser');
+    expect(ui.isActive(eraser)).toBe(true);
+    eraser.run!(ui.context());
+    expect(drawings.activeTool()).toBeNull();
+    preferences.update({ locale: 'fa' });
+    expect(ui.label(eraser)).toBe(i18n.t('tool.eraser'));
+  });
+});
+
+describe('ChartUi drawing tools: annotations batch', () => {
+  it('offers the new marks in the annotations group with their own icons', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const sidebar = ui.sidebar();
+    const types = [
+      'anchored-text',
+      'comment',
+      'signpost',
+      'flag-mark',
+      'arrow-mark-up',
+      'arrow-mark-down',
+      'price-note',
+    ];
+    const group = sidebar.find((g) => g.id === 'tools.annotations')!.items.map((i) => i.action);
+    expect(group.map((a) => a.id)).toEqual(expect.arrayContaining(types.map((t) => `tool.${t}`)));
+    const icons = types.map((t) => group.find((a) => a.id === `tool.${t}`)!.icon);
+    expect(new Set(icons).size).toBe(types.length);
+    for (const old of ['text', 'note', 'pencil']) expect(icons).not.toContain(old);
+
+    const signpost = group.find((a) => a.id === 'tool.signpost')!;
+    expect(ui.label(signpost)).toBe('Signpost');
+    signpost.run!(ui.context());
+    expect(drawings.activeTool()).toBe('signpost');
+    preferences.update({ locale: 'ar' });
+    expect(ui.label(signpost)).toBe(i18n.t('tool.signpost'));
+    expect(ui.label(signpost)).not.toBe('Signpost');
+  });
+});
+
+describe('ChartUi drawing tools: measure and projection batch', () => {
+  it('offers the new measure tools and the ruler, and passes the forecast words on', () => {
+    const i18n = createI18n();
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { i18n, preferences, capabilities: { drawings, indicators } });
+    const group = ui
+      .sidebar()
+      .find((g) => g.id === 'tools.measure')!
+      .items.map((i) => i.action);
+    const types = [
+      'bars-pattern',
+      'projection',
+      'forecast',
+      'anchored-vwap',
+      'anchored-volume-profile',
+      'ruler',
+    ];
+    expect(group.map((a) => a.id)).toEqual(expect.arrayContaining(types.map((t) => `tool.${t}`)));
+    const icons = types.map((t) => group.find((a) => a.id === `tool.${t}`)!.icon);
+    expect(new Set(icons).size).toBe(types.length);
+    expect(icons).not.toContain('ruler');
+    expect(icons).not.toContain('pencil');
+
+    const ruler = group.find((a) => a.id === 'tool.ruler')!;
+    expect(ui.label(ruler)).toBe('Measure Ruler');
+    ruler.run!(ui.context());
+    expect(drawings.activeTool()).toBe('ruler');
+    expect(ui.isActive(ruler)).toBe(true);
+    ruler.run!(ui.context());
+    expect(drawings.activeTool()).toBeNull();
+
+    expect(drawings.texts().reached).toBe('Reached');
+    preferences.update({ locale: 'fa' });
+    expect(drawings.texts().reached).toBe(i18n.t('drawingText.reached'));
+    expect(drawings.texts().missed).toBe(i18n.t('drawingText.missed'));
+    expect(drawings.texts().reached).not.toBe('Reached');
+    expect(ui.label(ruler)).not.toBe('Measure Ruler');
+  });
+});
+
 describe('ChartUi language and preferences', () => {
   it('switches language from preferences: menus, chart locale and direction follow without recreating the chart', () => {
     const i18n = createI18n();
@@ -252,12 +466,13 @@ describe('ChartUi language and preferences', () => {
       expect.arrayContaining(['chart.theme', 'header.language', 'header.screenshot']),
     );
     const sidebar = ui.sidebar();
-    expect(sidebar.map((g) => g.id).slice(0, 3)).toEqual([
+    expect(sidebar.map((g) => g.id).slice(0, 4)).toEqual([
       'cursors',
+      'favorites',
       'tools.lines',
       'tools.shapes',
     ]);
-    expect(sidebar.find((g) => g.id === 'tools.fibonacci')!.items).toHaveLength(7);
+    expect(sidebar.find((g) => g.id === 'tools.fibonacci')!.items).toHaveLength(12);
     ui.setActionVisible('header.undo', false);
     expect(ids(ui.header().left)).not.toContain('header.undo');
     ui.moveAction('header.indicators', { location: 'sidebar', index: 0 });
@@ -678,5 +893,220 @@ describe('calendar preference', () => {
     ).toBe('gregory');
     ui.preferences.update({ calendar: 'gregory' });
     expect(chart.options().localization.calendar).toBe('gregory');
+  });
+});
+
+describe('ChartUi drawing tools: workflow batch', () => {
+  const sidebarAction = (id: string) =>
+    ui
+      .sidebar()
+      .flatMap((g) => g.items)
+      .find((i) => i.action.id === id)?.action;
+  const item = (entries: readonly MenuEntry[], label: string) => {
+    const found = entries.find((e) => e.type === 'item' && e.label === label);
+    if (!found || found.type !== 'item') throw new Error(`no menu item "${label}"`);
+    return found;
+  };
+
+  it('locks and hides every drawing from the sidebar', () => {
+    ui = new ChartUi(chart, { capabilities: { drawings, indicators } });
+    const lockAll = sidebarAction('sidebar.lockAll')!;
+    const hideAll = sidebarAction('sidebar.hideAll')!;
+    expect(ui.label(lockAll)).toBe('Lock all drawings');
+    expect(ui.label(hideAll)).toBe('Hide all drawings');
+    expect(new Set([lockAll.icon, hideAll.icon, 'lock', 'eye-off']).size).toBe(4);
+    expect(ui.isActive(lockAll)).toBe(false);
+    lockAll.run!(ui.context());
+    expect(drawings.drawingsLocked()).toBe(true);
+    expect(ui.isActive(lockAll)).toBe(true);
+    hideAll.run!(ui.context());
+    expect(drawings.drawingsHidden()).toBe(true);
+    expect(ui.isActive(hideAll)).toBe(true);
+    // The toolbar re-renders when the mode changes elsewhere.
+    let version = ui.version;
+    drawings.setDrawingsLocked(false);
+    expect(ui.version).toBeGreaterThan(version);
+    version = ui.version;
+    drawings.setDrawingsHidden(false);
+    expect(ui.version).toBeGreaterThan(version);
+    expect(ui.isActive(hideAll)).toBe(false);
+  });
+
+  it('keeps favourite tools as sidebar buttons and in the preferences', () => {
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { preferences, capabilities: { drawings, indicators } });
+    const star = sidebarAction('sidebar.favorites')!;
+    expect(ui.label(star)).toBe('Favorite tools');
+    const lines = star.submenu!(ui.context(null, 'sidebar')).find(
+      (c) => c.id === 'category-lines',
+    )!;
+    const ray = lines.children!.find((c) => c.id === 'ray')!;
+    expect(ray.checked).toBe(false);
+    ray.run!();
+    expect(drawings.favoriteTools()).toEqual(['ray']);
+    // A favourite is its own sidebar button next to the star, and runs the tool.
+    const group = ui
+      .sidebar()
+      .find((g) => g.items.some((i) => i.action.id === 'sidebar.favorites'))!;
+    expect(group.items.map((i) => i.action.id)).toEqual(['sidebar.favorites', 'favorite.ray']);
+    const button = sidebarAction('favorite.ray')!;
+    expect(ui.label(button)).toBe('Ray');
+    button.run!(ui.context());
+    expect(drawings.activeTool()).toBe('ray');
+    expect(ui.isActive(button)).toBe(true);
+    // Stored in the preferences, and back from them (a workspace or another tab).
+    expect(preferences.get().drawingTools).toMatchObject({ favorites: ['ray'] });
+    preferences.update({
+      drawingTools: { version: 1, favorites: ['circle', 'ray'], styles: {}, templates: {} },
+    });
+    expect(drawings.favoriteTools()).toEqual(['circle', 'ray']);
+    expect(sidebarAction('favorite.circle')).toBeDefined();
+    preferences.update({ drawingTools: null });
+    expect(drawings.favoriteTools()).toEqual([]);
+    expect(sidebarAction('favorite.ray')).toBeUndefined();
+  });
+
+  it('adopts the manager favourites when nothing is stored yet, and loads stored ones over them', () => {
+    drawings.setFavoriteTool('arrow', true);
+    const preferences = new UiPreferencesStore({ autoSave: false });
+    ui = new ChartUi(chart, { preferences, capabilities: { drawings, indicators } });
+    expect(preferences.get().drawingTools).toMatchObject({ favorites: ['arrow'] });
+    ui.destroy();
+    const stored = new UiPreferencesStore({
+      autoSave: false,
+      defaults: {
+        drawingTools: { version: 1, favorites: ['circle'], styles: {}, templates: {} },
+      },
+    });
+    ui = new ChartUi(chart, { preferences: stored, capabilities: { drawings, indicators } });
+    expect(drawings.favoriteTools()).toEqual(['circle']);
+  });
+
+  it('offers favourite, style template and align entries on drawings', () => {
+    ui = new ChartUi(chart, { capabilities: { drawings, indicators } });
+    const a = candleCentre(120);
+    const y = candles.priceToCoordinate(a.bar.high + 5)!;
+    const line = drawings.add({
+      type: 'horizontal-line',
+      seriesId: candles.id,
+      points: [{ time: a.bar.time, price: a.bar.high + 5 }],
+    });
+    chart.render();
+    rightClick(a.x + 40, y);
+    expect(ui.menu.state.target?.kind).toBe('drawing');
+    let entries = ui.menu.state.entries;
+    // One drawing: nothing to align.
+    expect(labels(entries)).not.toContain('Align');
+    ui.menu.activate(0, entries.indexOf(item(entries, 'Add tool to favorites')));
+    expect(drawings.favoriteTools()).toEqual(['horizontal-line']);
+    rightClick(a.x + 40, y);
+    entries = ui.menu.state.entries;
+    expect(labels(entries)).toContain('Remove tool from favorites');
+
+    // Templates: the line's look becomes the default for new horizontal lines, and back.
+    drawings.update(line.id, { style: { lineColor: '#ff0000' } });
+    rightClick(a.x + 40, y);
+    const templates = item(ui.menu.state.entries, 'Style templates');
+    const setDefault = item(templates.children!, 'Use as default for new drawings');
+    setDefault.run!();
+    expect(drawings.toolStyle('horizontal-line').lineColor).toBe('#ff0000');
+    drawings.saveStyleTemplate('horizontal-line', 'Blue', { lineColor: '#0000ff' });
+    rightClick(a.x + 40, y);
+    const again = item(ui.menu.state.entries, 'Style templates').children!;
+    item(again, 'Blue').run!();
+    expect(drawings.get(line.id)!.style.lineColor).toBe('#0000ff');
+    item(again, 'Reset default style').run!();
+    expect(drawings.toolStyle('horizontal-line')).toEqual({});
+
+    // Two drawings selected: align them.
+    const b = drawings.add({
+      type: 'trend-line',
+      seriesId: candles.id,
+      points: [
+        { time: bars[150]!.time, price: bars[150]!.close },
+        { time: bars[160]!.time, price: bars[160]!.close },
+      ],
+    });
+    const c = drawings.add({
+      type: 'trend-line',
+      seriesId: candles.id,
+      points: [
+        { time: bars[130]!.time, price: bars[130]!.close },
+        { time: bars[140]!.time, price: bars[140]!.close },
+      ],
+    });
+    drawings.select([b.id, c.id]);
+    const menu = ui.contextMenu.entriesFor({
+      kind: 'drawing',
+      drawing: drawings.get(b.id)!,
+      pane: 0,
+      time: null,
+      price: null,
+    } as never);
+    const align = item(menu, 'Align');
+    expect(labels(align.children!)).toEqual([
+      'Left edges',
+      'Centers',
+      'Right edges',
+      'Top edges',
+      'Middles',
+      'Bottom edges',
+    ]);
+    item(align.children!, 'Left edges').run!();
+    expect(drawings.get(b.id)!.points[0]!.time).toBe(bars[130]!.time);
+  });
+
+  it('duplicates through the manager without touching the clipboard', () => {
+    ui = new ChartUi(chart, { capabilities: { drawings, indicators } });
+    const line = drawings.add({
+      type: 'trend-line',
+      seriesId: candles.id,
+      points: [
+        { time: bars[150]!.time, price: bars[150]!.close },
+        { time: bars[160]!.time, price: bars[160]!.close },
+      ],
+    });
+    drawings.select([line.id]);
+    const menu = ui.contextMenu.entriesFor({
+      kind: 'drawing',
+      drawing: line,
+      pane: 0,
+      time: null,
+      price: null,
+    } as never);
+    item(menu, 'Duplicate').run!();
+    expect(drawings.list()).toHaveLength(2);
+    expect(drawings.canPaste()).toBe(false);
+  });
+
+  it('names the new entries in Persian and Arabic', () => {
+    const i18n = createI18n();
+    for (const locale of ['fa', 'ar']) {
+      i18n.setLocale(locale);
+      for (const key of [
+        'sidebar.lockAll',
+        'sidebar.hideAll',
+        'sidebar.favorites',
+        'drawing.favorite',
+        'drawing.unfavorite',
+        'drawing.templates',
+        'drawing.align',
+        'align.left',
+        'align.center',
+        'align.right',
+        'align.top',
+        'align.middle',
+        'align.bottom',
+        'template.title',
+        'template.name',
+        'template.save',
+        'template.apply',
+        'template.delete',
+        'template.setDefault',
+        'template.resetDefault',
+      ]) {
+        expect(i18n.has(key), `${locale} ${key}`).toBe(true);
+      }
+    }
   });
 });

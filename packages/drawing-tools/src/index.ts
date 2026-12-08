@@ -7,6 +7,7 @@ export type {
   DrawingBar,
   DrawingDataAccess,
   DrawingStyle,
+  DrawingStyleField,
   DrawingToolCategory,
   DrawingToolDefinition,
   DrawingView,
@@ -14,17 +15,53 @@ export type {
   LevelStyle,
   Point,
 } from './types.js';
-export { DrawingError, defineTool } from './types.js';
+export {
+  DEFAULT_STYLE_FIELDS,
+  DrawingError,
+  MAX_TOOL_POINTS,
+  defineTool,
+  pointRange,
+} from './types.js';
+export { defaultDrawingTexts, resolveDrawingTexts, userText } from './texts.js';
+export type { DrawingTexts } from './texts.js';
 export { linkDrawings } from './link.js';
 export type { LinkDrawingsOptions } from './link.js';
-export { DrawingManager, MAX_LOADED_DRAWINGS, getDrawingManager } from './manager.js';
+export {
+  ALIGN_EDGES,
+  DRAWING_TOOL_PREFERENCES_VERSION,
+  DrawingManager,
+  ERASER_TOOL,
+  MAX_FAVORITE_TOOLS,
+  MAX_LOADED_DRAWINGS,
+  MAX_STYLE_TEMPLATES,
+  MAX_TEMPLATE_NAME,
+  MAX_TEMPLATES_PER_TOOL,
+  RULER_TOOL,
+  getDrawingManager,
+} from './manager.js';
 export type {
+  AlignEdge,
   DrawingInput,
   DrawingManagerEvents,
   DrawingManagerOptions,
   DrawingPatch,
+  DrawingToolPreferences,
+  Measurement,
   MagnetMode,
+  StyleTemplate,
 } from './manager.js';
+export {
+  MAX_DRAWING_SYMBOLS,
+  MAX_SYMBOL_LENGTH,
+  SYMBOL_DRAWINGS_VERSION,
+  SymbolDrawings,
+  createSymbolDrawings,
+} from './symbol-drawings.js';
+export type {
+  SymbolDrawingsEvents,
+  SymbolDrawingsOptions,
+  SymbolDrawingsSnapshot,
+} from './symbol-drawings.js';
 export { DrawingToolRegistry, createDefaultToolRegistry } from './registry.js';
 export { DRAWINGS_SCHEMA_VERSION, migrateSnapshot, validateDrawing } from './serialization.js';
 export type { DrawingsSnapshot } from './serialization.js';

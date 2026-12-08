@@ -165,7 +165,11 @@ export function ToolbarItemView({ ui, item, location, showLabel, tabIndex }: Too
     >
       <Icon name={action.icon} direction={direction} />
       {/* Icon-only buttons are named by aria-label (and the tooltip). */}
-      {showLabel || !action.icon ? <span className="mc-ui-btn-label">{label}</span> : null}
+      {showLabel || !action.icon ? (
+        <span className="mc-ui-btn-label" title={showLabel ? label : undefined}>
+          {label}
+        </span>
+      ) : null}
     </button>
   );
   return showLabel ? (

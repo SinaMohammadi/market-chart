@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CrosshairMoveEvent, LineStyle } from '@market-chart/core';
-import type { Drawing } from '@market-chart/drawing-tools';
+import type { Drawing, DrawingManager, DrawingStyleField } from '@market-chart/drawing-tools';
 import type { IndicatorHandle } from '@market-chart/indicators';
 import type { ChartUi } from '../chart-ui.js';
 import { formatPrice, formatTime, mainSeries } from '../builtins/helpers.js';
@@ -16,6 +16,9 @@ const LINE_STYLE_KEYS: Record<LineStyle, string> = {
   dashed: 'style.lineDashed',
   dotted: 'style.lineDotted',
 };
+
+/** Fields for tools that do not declare `styleFields` (same default as drawing-tools). */
+const DEFAULT_STYLE_FIELDS: readonly DrawingStyleField[] = ['line', 'fill', 'text', 'labels'];
 
 /** Colour inputs need #rrggbb; keeps alpha out (other formats show as black but are not overwritten). */
 function hex(color: string | undefined): string {
@@ -36,6 +39,12 @@ function Field({ label, children }: { label: string; children: (id: string) => R
  * Indicator settings: inputs generated from the indicator's input schema (validated by the indicator
  * package), and per-output style (visibility, colour, width, line style).
  */
+/** Line widths offered for drawings (styles allow up to 20 px; the highlighter is 12), plus the current one. */
+const DRAWING_WIDTHS = [1, 2, 3, 4, 6, 8, 12, 16, 20];
+function drawingWidths(current: number): number[] {
+  return [...new Set([...DRAWING_WIDTHS, current])].sort((x, y) => x - y);
+}
+
 export function IndicatorDialog({
   ui,
   indicator,
@@ -242,6 +251,7 @@ export function DrawingDialog({
   const s = current.style;
   const update = (patch: Partial<Drawing['style']>) => manager.update(current.id, { style: patch });
   const tool = manager.tools().find((x) => x.type === current.type);
+  const fields = new Set<DrawingStyleField>(tool?.styleFields ?? DEFAULT_STYLE_FIELDS);
   const title = ui.i18n.has(`tool.${current.type}`)
     ? t(`tool.${current.type}`)
     : (tool?.name ?? current.type);
@@ -280,104 +290,284 @@ export function DrawingDialog({
         ) : null}
         {!textOnly ? (
           <>
-            <Field label={t('style.line')}>
-              {(id) => (
-                <span className="mc-ui-row" style={{ flex: 'none' }}>
+            {fields.has('line') ? (
+              <Field label={t('style.line')}>
+                {(id) => (
+                  <span className="mc-ui-row" style={{ flex: 'none' }}>
+                    <input
+                      id={id}
+                      type="color"
+                      value={hex(s.lineColor)}
+                      onChange={(e) => update({ lineColor: e.target.value })}
+                    />
+                    <select
+                      className="mc-ui-field"
+                      aria-label={t('style.width')}
+                      value={s.lineWidth}
+                      onChange={(e) => update({ lineWidth: Number(e.target.value) })}
+                    >
+                      {drawingWidths(s.lineWidth).map((w) => (
+                        <option key={w} value={w}>
+                          {w}px
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="mc-ui-field"
+                      aria-label={t('style.lineStyle')}
+                      value={s.lineStyle}
+                      onChange={(e) => update({ lineStyle: e.target.value as LineStyle })}
+                    >
+                      {LINE_STYLES.map((x) => (
+                        <option key={x} value={x}>
+                          {t(LINE_STYLE_KEYS[x])}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                )}
+              </Field>
+            ) : null}
+            {fields.has('fill') ? (
+              <Field label={t('style.fill')}>
+                {(id) => (
+                  <span className="mc-ui-row" style={{ flex: 'none' }}>
+                    <input
+                      id={id}
+                      type="checkbox"
+                      aria-label={t('style.fill')}
+                      checked={s.fillColor !== 'transparent'}
+                      onChange={(e) =>
+                        update({
+                          fillColor: e.target.checked ? 'rgba(41, 98, 255, 0.15)' : 'transparent',
+                        })
+                      }
+                    />
+                    <input
+                      type="color"
+                      aria-label={`${t('style.fill')} ${t('style.color')}`}
+                      disabled={s.fillColor === 'transparent'}
+                      value={hex(s.fillColor)}
+                      onChange={(e) => update({ fillColor: `${e.target.value}33` })}
+                    />
+                  </span>
+                )}
+              </Field>
+            ) : null}
+            {fields.has('text') ? (
+              <Field label={t('style.text')}>
+                {(id) => (
+                  <span className="mc-ui-row" style={{ flex: 'none' }}>
+                    <input
+                      id={id}
+                      type="color"
+                      value={hex(s.textColor)}
+                      onChange={(e) => update({ textColor: e.target.value })}
+                    />
+                    <input
+                      className="mc-ui-field"
+                      type="number"
+                      min={8}
+                      max={48}
+                      aria-label={t('style.fontSize')}
+                      style={{ width: 70 }}
+                      value={s.fontSize}
+                      onChange={(e) =>
+                        update({
+                          fontSize: Math.max(8, Math.min(48, Number(e.target.value) || 12)),
+                        })
+                      }
+                    />
+                  </span>
+                )}
+              </Field>
+            ) : null}
+            {fields.has('extend') ? (
+              <div className="mc-ui-row">
+                <label>
                   <input
-                    id={id}
-                    type="color"
-                    value={hex(s.lineColor)}
-                    onChange={(e) => update({ lineColor: e.target.value })}
-                  />
-                  <select
-                    className="mc-ui-field"
-                    aria-label={t('style.width')}
-                    value={s.lineWidth}
-                    onChange={(e) => update({ lineWidth: Number(e.target.value) })}
-                  >
-                    {[1, 2, 3, 4].map((w) => (
-                      <option key={w} value={w}>
-                        {w}px
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="mc-ui-field"
-                    aria-label={t('style.lineStyle')}
-                    value={s.lineStyle}
-                    onChange={(e) => update({ lineStyle: e.target.value as LineStyle })}
-                  >
-                    {LINE_STYLES.map((x) => (
-                      <option key={x} value={x}>
-                        {t(LINE_STYLE_KEYS[x])}
-                      </option>
-                    ))}
-                  </select>
-                </span>
-              )}
-            </Field>
-            <Field label={t('style.fill')}>
-              {(id) => (
-                <span className="mc-ui-row" style={{ flex: 'none' }}>
-                  <input
-                    id={id}
                     type="checkbox"
-                    aria-label={t('style.fill')}
-                    checked={s.fillColor !== 'transparent'}
-                    onChange={(e) =>
-                      update({
-                        fillColor: e.target.checked ? 'rgba(41, 98, 255, 0.15)' : 'transparent',
-                      })
-                    }
-                  />
+                    checked={s.extendLeft}
+                    onChange={(e) => update({ extendLeft: e.target.checked })}
+                  />{' '}
+                  {t('style.extendLeft')}
+                </label>
+                <label>
                   <input
-                    type="color"
-                    aria-label={`${t('style.fill')} ${t('style.color')}`}
-                    disabled={s.fillColor === 'transparent'}
-                    value={hex(s.fillColor)}
-                    onChange={(e) => update({ fillColor: `${e.target.value}33` })}
-                  />
-                </span>
-              )}
-            </Field>
-            <Field label={t('style.text')}>
-              {(id) => (
-                <span className="mc-ui-row" style={{ flex: 'none' }}>
+                    type="checkbox"
+                    checked={s.extendRight}
+                    onChange={(e) => update({ extendRight: e.target.checked })}
+                  />{' '}
+                  {t('style.extendRight')}
+                </label>
+              </div>
+            ) : null}
+            {fields.has('levels') && s.levels.length ? (
+              <fieldset className="mc-ui-levels">
+                <legend>{t('style.levels')}</legend>
+                {s.levels.map((level, i) => (
+                  <span key={i} className="mc-ui-row" style={{ flex: 'none' }}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${t('style.levels')} ${i + 1}`}
+                      checked={level.visible !== false}
+                      onChange={(e) =>
+                        update({
+                          levels: s.levels.map((l, k) =>
+                            k === i ? { ...l, visible: e.target.checked } : l,
+                          ),
+                        })
+                      }
+                    />
+                    <input
+                      className="mc-ui-field"
+                      type="number"
+                      step="any"
+                      min={-1000}
+                      max={1000}
+                      style={{ width: 80 }}
+                      aria-label={`${t('style.levels')} ${i + 1}`}
+                      value={Number(level.value.toFixed(6))}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        if (!Number.isFinite(value) || Math.abs(value) > 1000) return;
+                        update({
+                          levels: s.levels.map((l, k) => (k === i ? { ...l, value } : l)),
+                        });
+                      }}
+                    />
+                  </span>
+                ))}
+              </fieldset>
+            ) : null}
+            {fields.has('labels') ? (
+              <div className="mc-ui-row">
+                <label>
                   <input
-                    id={id}
-                    type="color"
-                    value={hex(s.textColor)}
-                    onChange={(e) => update({ textColor: e.target.value })}
-                  />
-                  <input
-                    className="mc-ui-field"
-                    type="number"
-                    min={8}
-                    max={48}
-                    aria-label={t('style.fontSize')}
-                    style={{ width: 70 }}
-                    value={s.fontSize}
-                    onChange={(e) =>
-                      update({ fontSize: Math.max(8, Math.min(48, Number(e.target.value) || 12)) })
-                    }
-                  />
-                </span>
-              )}
-            </Field>
-            <div className="mc-ui-row">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={s.showLabels}
-                  onChange={(e) => update({ showLabels: e.target.checked })}
-                />{' '}
-                {t('style.labels')}
-              </label>
-            </div>
+                    type="checkbox"
+                    checked={s.showLabels}
+                    onChange={(e) => update({ showLabels: e.target.checked })}
+                  />{' '}
+                  {t('style.labels')}
+                </label>
+              </div>
+            ) : null}
+            {typeof manager.styleTemplates === 'function' ? (
+              <StyleTemplates ui={ui} manager={manager} drawing={current} />
+            ) : null}
           </>
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * A tool's named styles: save the drawing's look under a name, apply or delete a saved one, and make the
+ * drawing's look the default for new drawings of its tool.
+ */
+function StyleTemplates({
+  ui,
+  manager,
+  drawing,
+}: {
+  ui: ChartUi;
+  manager: DrawingManager;
+  drawing: Drawing;
+}) {
+  const t = ui.i18n.t.bind(ui.i18n);
+  const [name, setName] = useState('');
+  const [chosen, setChosen] = useState('');
+  const nameField = useRef<HTMLInputElement | null>(null);
+  const templates = manager.styleTemplates(drawing.type);
+  const selected = templates.find((x) => x.name === chosen) ?? templates[0];
+  const run = (action: () => void) => {
+    try {
+      action();
+    } catch (error) {
+      ui.notify(error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+  return (
+    <fieldset className="mc-ui-templates">
+      <legend>{t('template.title')}</legend>
+      {templates.length ? (
+        <div className="mc-ui-row">
+          <select
+            className="mc-ui-field"
+            aria-label={t('template.title')}
+            dir="auto"
+            value={selected?.name ?? ''}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            {templates.map((x) => (
+              <option key={x.name} value={x.name}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="mc-ui-btn"
+            onClick={() => run(() => manager.setStyle(selected!.style, [drawing.id]))}
+          >
+            {t('template.apply')}
+          </button>
+          <button
+            type="button"
+            className="mc-ui-btn"
+            onClick={() => run(() => manager.removeStyleTemplate(drawing.type, selected!.name))}
+          >
+            {t('template.delete')}
+          </button>
+        </div>
+      ) : null}
+      <div className="mc-ui-row">
+        <input
+          ref={nameField}
+          className="mc-ui-field"
+          aria-label={t('template.name')}
+          placeholder={t('template.name')}
+          dir="auto"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          type="button"
+          className="mc-ui-btn"
+          disabled={!name.trim()}
+          onClick={() =>
+            run(() => {
+              const saved = manager.saveStyleTemplate(drawing.type, name, drawing.style);
+              setChosen(saved.name);
+              setName('');
+              // The save button turns disabled: keep the focus (and Escape) inside the dialog.
+              nameField.current?.focus();
+            })
+          }
+        >
+          {t('template.save')}
+        </button>
+      </div>
+      <div className="mc-ui-row">
+        <button
+          type="button"
+          className="mc-ui-btn"
+          onClick={() => run(() => manager.setToolStyle(drawing.type, drawing.style))}
+        >
+          {t('template.setDefault')}
+        </button>
+        <button
+          type="button"
+          className="mc-ui-btn"
+          disabled={Object.keys(manager.toolStyle(drawing.type)).length === 0}
+          onClick={() => run(() => manager.setToolStyle(drawing.type, null))}
+        >
+          {t('template.resetDefault')}
+        </button>
+      </div>
+    </fieldset>
   );
 }
 

@@ -7,6 +7,7 @@ import {
 import {
   ActionRegistry,
   ContextMenuController,
+  MAX_DRAWING_TOOL_PREFERENCES_SIZE,
   UiPreferencesStore,
   defaultUiPreferences,
   formatShortcut,
@@ -326,14 +327,16 @@ describe('preferences', () => {
       locale: 'fa',
     });
     expect(v0).toMatchObject({
-      version: 3,
+      version: 4,
       contextMenu: { hidden: ['chart.exportData'] },
       density: 'comfortable',
       locale: 'fa',
     });
     // Version 1 → 2 adds the legend and price markers with their defaults.
     const v1 = validateUiPreferences({ version: 1, density: 'compact' });
-    expect(v1.version).toBe(3);
+    expect(v1.version).toBe(4);
+    // Version 3 → 4 adds the drawing-tool preferences (none stored yet).
+    expect(v1.drawingTools).toBeNull();
     // Version 2 → 3 adds symbol, trade and extension preferences with their defaults.
     expect(v1.symbols).toEqual({ mode: null, favorites: [], recent: [] });
     expect(v1.trade).toEqual({ confirmOrders: true, axisButton: true });
@@ -365,6 +368,15 @@ describe('preferences', () => {
     expect(p.shortcuts).toEqual({ 'h.a': 'Mod+K', 'h.b': null });
     expect(p.sidebar).toEqual({ position: 'end', mode: 'floating' });
     expect(() => validateUiPreferences({ version: 9 })).toThrow(/newer than supported/);
+    // Drawing-tool preferences are plain JSON checked by the drawing manager; only their size is bounded here.
+    const tools = { version: 1, favorites: ['ray'], styles: {}, templates: {} };
+    expect(validateUiPreferences({ version: 4, drawingTools: tools }).drawingTools).toEqual(tools);
+    expect(validateUiPreferences({ version: 4, drawingTools: [1] }).drawingTools).toBeNull();
+    const huge = {
+      version: 1,
+      favorites: Array(MAX_DRAWING_TOOL_PREFERENCES_SIZE / 8).fill('ray-ray'),
+    };
+    expect(validateUiPreferences({ version: 4, drawingTools: huge }).drawingTools).toBeNull();
     expect(() => validateUiPreferences({ f: () => 1 })).toThrow();
   });
 

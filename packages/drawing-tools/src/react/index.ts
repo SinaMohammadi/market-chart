@@ -28,11 +28,18 @@ export interface DrawingToolbarState {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly magnet: MagnetMode;
+  /** Favourite tool types, in order. */
+  readonly favorites: readonly string[];
+  /** Every drawing is locked (lock all). */
+  readonly drawingsLocked: boolean;
+  /** Every drawing is hidden (hide all). */
+  readonly drawingsHidden: boolean;
 }
 
 const CATEGORY_ORDER: readonly DrawingToolCategory[] = [
   'lines',
   'shapes',
+  'freehand',
   'annotations',
   'measure',
   'fibonacci',
@@ -48,6 +55,9 @@ const EMPTY: DrawingToolbarState = {
   canUndo: false,
   canRedo: false,
   magnet: 'off',
+  favorites: [],
+  drawingsLocked: false,
+  drawingsHidden: false,
 };
 
 /**
@@ -61,7 +71,15 @@ export function useDrawingToolbar(chart?: ChartApi | null): DrawingToolbarState 
     () => (onChange: () => void) => {
       if (!manager) return () => undefined;
       const offs = (
-        ['change', 'selectionChange', 'toolChange', 'historyChange', 'magnetChange'] as const
+        [
+          'change',
+          'selectionChange',
+          'toolChange',
+          'historyChange',
+          'magnetChange',
+          'modeChange',
+          'preferencesChange',
+        ] as const
       ).map((event) =>
         manager.on(event, () => {
           snapshot.current = read(manager);
@@ -93,5 +111,8 @@ function read(manager: DrawingManager): DrawingToolbarState {
     canUndo: manager.canUndo(),
     canRedo: manager.canRedo(),
     magnet: manager.magnet(),
+    favorites: manager.favoriteTools(),
+    drawingsLocked: manager.drawingsLocked(),
+    drawingsHidden: manager.drawingsHidden(),
   };
 }

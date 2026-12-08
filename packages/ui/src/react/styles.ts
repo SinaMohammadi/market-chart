@@ -43,14 +43,15 @@ export const UI_CSS = `
 .mc-ui-sidebar { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-inline-end: 1px solid var(--mc-ui-border); overflow-y: auto; flex: none; }
 .mc-ui-body[data-sidebar-position="end"] .mc-ui-sidebar { border-inline-end: 0; border-inline-start: 1px solid var(--mc-ui-border); }
 .mc-ui-sidebar[data-mode="expanded"] { width: 172px; }
-.mc-ui-sidebar[data-mode="expanded"] .mc-ui-btn { justify-content: flex-start; width: 100%; }
+.mc-ui-sidebar[data-mode="expanded"] .mc-ui-btn { justify-content: flex-start; width: 100%; min-width: 0; }
+.mc-ui-sidebar[data-mode="expanded"] .mc-ui-btn-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mc-ui-sidebar[data-mode="collapsed"] .mc-ui-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .mc-ui-sidebar[data-mode="floating"] { position: absolute; z-index: 5; top: 8px; inset-inline-start: 8px; border: 1px solid var(--mc-ui-border); border-radius: var(--mc-ui-radius); background: var(--mc-ui-bg); box-shadow: var(--mc-ui-shadow); max-height: calc(100% - 16px); }
 .mc-ui-sidebar[data-mode="floating"] .mc-ui-btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .mc-ui-sidebar .mc-ui-sep { width: auto; height: 1px; margin: 3px 2px; }
 .mc-ui-drag { cursor: grab; height: 10px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--mc-ui-border) 0 2px, transparent 2px 4px); margin: 2px 6px; }
 .mc-ui-flyout { position: relative; display: flex; }
-.mc-ui-flyout > .mc-ui-btn:first-child { flex: 1; }
+.mc-ui-flyout > .mc-ui-btn:first-child { flex: 1; min-width: 0; }
 .mc-ui-flyout-toggle { position: absolute; inset-block-end: 2px; inset-inline-end: 2px; width: 10px; height: 10px; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--mc-ui-muted); cursor: pointer; }
 .mc-ui-flyout-toggle::after { content: ""; position: absolute; inset: 2px; border-inline-end: 2px solid currentColor; border-block-end: 2px solid currentColor; }
 .mc-ui-flyout-toggle:hover { color: var(--mc-ui-accent); }
@@ -87,6 +88,11 @@ export const UI_CSS = `
 .mc-ui-panel { flex: 1; overflow-y: auto; padding: 12px 16px; display: grid; gap: 12px; align-content: start; }
 .mc-ui-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mc-ui-row > label, .mc-ui-row > .mc-ui-row-label { flex: 1; min-width: 160px; }
+.mc-ui-levels { border: 1px solid var(--mc-ui-border); border-radius: 6px; padding: 6px 8px; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.mc-ui-levels > legend { padding: 0 4px; }
+.mc-ui-templates { border: 1px solid var(--mc-ui-border); border-radius: 6px; padding: 6px 8px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.mc-ui-templates > legend { padding: 0 4px; }
+.mc-ui-templates .mc-ui-btn { width: auto; padding-inline: 8px; }
 .mc-ui-field { height: 30px; border: 1px solid var(--mc-ui-border); border-radius: 4px; background: transparent; color: inherit; font: inherit; padding-inline: 8px; }
 .mc-ui-field option { background: var(--mc-ui-bg); color: var(--mc-ui-fg); }
 .mc-ui-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }

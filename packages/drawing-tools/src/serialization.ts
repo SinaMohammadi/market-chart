@@ -1,9 +1,14 @@
 import type { DrawingToolRegistry } from './registry.js';
 import { resolveStyle } from './style.js';
 import type { Anchor, Drawing } from './types.js';
-import { DrawingError } from './types.js';
+import { DrawingError, assertAnchorsInSpace, pointCountError, pointRange } from './types.js';
 
-export const DRAWINGS_SCHEMA_VERSION = 1;
+/**
+ * Version of the snapshot format. Version 2 lets tools that declare `maxPoints` (polyline, path, brush,
+ * highlighter) store a variable number of points; a library that only knows version 1 refuses such a
+ * snapshot as a whole instead of dropping those drawings one by one.
+ */
+export const DRAWINGS_SCHEMA_VERSION = 2;
 
 /** Plain-JSON form of all drawings of a chart. */
 export interface DrawingsSnapshot {
@@ -15,12 +20,15 @@ const ID_PATTERN = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 /**
  * Upgrades older snapshots to the current schema. Each step is a pure function from version N to N + 1.
- * Version 1 is the first released schema, so there are no steps yet; the table is the extension point.
+ * 1 → 2: version 1 drawings are valid version 2 drawings (every tool had a fixed number of points), so the
+ * step only copies the list.
  */
 const MIGRATIONS: Record<
   number,
   (snapshot: { version: number; drawings: unknown[] }) => { version: number; drawings: unknown[] }
-> = {};
+> = {
+  1: (snapshot) => ({ version: 2, drawings: snapshot.drawings.slice() }),
+};
 
 export function migrateSnapshot(input: unknown): { version: number; drawings: unknown[] } {
   if (!input || typeof input !== 'object') throw new DrawingError('snapshot must be an object');
@@ -68,9 +76,13 @@ export function validateDrawing(input: unknown, registry: DrawingToolRegistry): 
   const tool = registry.get(d['type']);
   if (typeof d['seriesId'] !== 'string' || d['seriesId'].length > 256)
     throw new DrawingError('drawing.seriesId is missing');
-  if (!Array.isArray(d['points']) || d['points'].length !== tool.points) {
-    throw new DrawingError(`${tool.type} needs exactly ${tool.points} point(s)`);
-  }
+  const range = pointRange(tool);
+  if (
+    !Array.isArray(d['points']) ||
+    d['points'].length < range.min ||
+    d['points'].length > range.max
+  )
+    throw new DrawingError(pointCountError(tool));
   const text = d['text'] === undefined ? (tool.defaultText ?? '') : d['text'];
   if (typeof text !== 'string' || text.length > 5000)
     throw new DrawingError('drawing.text must be a string (max 5000 chars)');
@@ -80,11 +92,13 @@ export function validateDrawing(input: unknown, registry: DrawingToolRegistry): 
   const groupId = d['groupId'] ?? null;
   if (groupId !== null && (typeof groupId !== 'string' || !ID_PATTERN.test(groupId)))
     throw new DrawingError('drawing.groupId is invalid');
+  const points = d['points'].map(anchor);
+  assertAnchorsInSpace(tool, points);
   return {
     id: d['id'],
     type: tool.type,
     seriesId: d['seriesId'],
-    points: d['points'].map(anchor),
+    points,
     style: resolveStyle(tool, d['style']),
     text,
     locked: d['locked'] === true,

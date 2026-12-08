@@ -1,7 +1,7 @@
 # market-chart
 
 An open-source financial charting library for the web, written in TypeScript with first-class React support:
-candlestick and other series, multiple panes and scales, 45 indicators, 42 drawing tools, advanced chart types,
+candlestick and other series, multiple panes and scales, 45 indicators, 83 drawing tools, advanced chart types,
 multi-chart layouts, datafeeds and persistence, plus an optional chart interface (context menus, header, sidebar,
 settings) in English, Persian and Arabic with full right-to-left support.
 
@@ -47,7 +47,7 @@ settings) in English, Persian and Arabic with full right-to-left support.
 | [`@market-chart/core`](packages/core)                   | Engine: data model, scales, renderer, interactions, events, plugins, custom series, chart sync; `./static` DOM-free geometry                                                                                                                   |
 | [`@market-chart/react`](packages/react)                 | `<Chart>`, series components, hooks, provider, `<ChartLayout>`; `./ssr` → `<StaticChart>`                                                                                                                                                      |
 | [`@market-chart/indicators`](packages/indicators)       | 44 incremental indicators, chart manager; `./react` hooks                                                                                                                                                                                      |
-| [`@market-chart/drawing-tools`](packages/drawing-tools) | 42 drawing tools, selection, magnet, undo/redo, clipboard, serialisation; `./react` hooks                                                                                                                                                      |
+| [`@market-chart/drawing-tools`](packages/drawing-tools) | 83 drawing tools, selection, magnet, undo/redo, clipboard, serialisation; `./react` hooks                                                                                                                                                      |
 | [`@market-chart/charts`](packages/charts)               | Heikin-Ashi, Renko, Kagi, Point & Figure, Line Break, footprint, heatmap, volume/market profile, compare symbols                                                                                                                               |
 | [`@market-chart/overview`](packages/overview)           | Market map (treemap), heat map grid, correlation matrix, order-book depth chart and sparklines, with RTL, local digits and keyboard and screen-reader access; `./react`                                                                        |
 | [`@market-chart/datafeed`](packages/datafeed)           | `Datafeed` contract; static, REST, WebSocket, SSE and synthetic adapters; CSV/JSON import; chart binding with realtime and history paging; `./react`                                                                                           |

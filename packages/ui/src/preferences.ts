@@ -13,7 +13,7 @@ import type { StateProvider, StorageAdapter } from '@market-chart/persistence';
 import type { HeaderSection } from './types.js';
 import { safeText } from './util.js';
 
-export const UI_PREFERENCES_VERSION = 3;
+export const UI_PREFERENCES_VERSION = 4;
 
 /** A user's placement of one action (only what differs from the action's defaults). */
 export interface ActionPlacement {
@@ -118,6 +118,8 @@ export const MAX_FAVORITE_SYMBOLS = 200;
 export const MAX_RECENT_SYMBOLS = 50;
 /** Largest stored size of one extension's preferences (JSON characters). */
 export const MAX_EXTENSION_PREFERENCES_SIZE = 16_384;
+/** Largest stored size of the drawing-tool preferences (JSON characters). */
+export const MAX_DRAWING_TOOL_PREFERENCES_SIZE = 524_288;
 
 const DEFAULT_SYMBOLS: SymbolPreferences = { mode: null, favorites: [], recent: [] };
 const DEFAULT_TRADE: TradePreferences = { confirmOrders: true, axisButton: true };
@@ -177,6 +179,11 @@ export interface UiPreferences {
    * plain JSON, validated by the package that owns it and bounded in size (version 3).
    */
   readonly extensions: Readonly<Record<string, unknown>>;
+  /**
+   * Favourite drawing tools, default styles and style templates (`DrawingManager.toolPreferences()`), or
+   * null before any were saved. Plain JSON, validated by the drawing manager that loads it (version 4).
+   */
+  readonly drawingTools: unknown;
 }
 
 export type UiPreferencesPatch = Partial<
@@ -233,6 +240,7 @@ export function defaultUiPreferences(overrides: UiPreferencesPatch = {}): UiPref
       symbols: DEFAULT_SYMBOLS,
       trade: DEFAULT_TRADE,
       extensions: {},
+      drawingTools: null,
     },
     overrides,
   );
@@ -284,6 +292,8 @@ const MIGRATIONS: Record<number, (input: Record<string, unknown>) => Record<stri
   1: (p) => ({ ...p, version: 2, legend: DEFAULT_LEGEND, markers: DEFAULT_MARKERS }),
   // Version 3 added symbol, trade and extension preferences; older preferences get the defaults.
   2: (p) => ({ ...p, version: 3, symbols: DEFAULT_SYMBOLS, trade: DEFAULT_TRADE, extensions: {} }),
+  // Version 4 added the drawing-tool preferences; older preferences have none.
+  3: (p) => ({ ...p, version: 4, drawingTools: null }),
 };
 
 /**
@@ -355,6 +365,14 @@ export function validateUiPreferences(input: unknown): UiPreferences {
     // Plain JSON already (sanitised above); bounded so one package cannot bloat everyone's preferences.
     if (JSON.stringify(value).length <= MAX_EXTENSION_PREFERENCES_SIZE) extensions[key] = value;
   }
+  const toolsIn = p['drawingTools'];
+  const drawingTools =
+    toolsIn &&
+    typeof toolsIn === 'object' &&
+    !Array.isArray(toolsIn) &&
+    JSON.stringify(toolsIn).length <= MAX_DRAWING_TOOL_PREFERENCES_SIZE
+      ? toolsIn
+      : null;
   const revision = p['revision'];
   return {
     version: UI_PREFERENCES_VERSION,
@@ -411,6 +429,7 @@ export function validateUiPreferences(input: unknown): UiPreferences {
         typeof tradeIn['axisButton'] === 'boolean' ? tradeIn['axisButton'] : d.trade.axisButton,
     },
     extensions,
+    drawingTools,
   };
 }
 

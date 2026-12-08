@@ -3,6 +3,8 @@ import {
   distanceToPolyline,
   distanceToSegment,
   extendSegment,
+  isFinitePoint,
+  lerp,
 } from '../geometry.js';
 import { label, line, polyline, stroke, withAlpha } from '../render.js';
 import type {
@@ -13,7 +15,8 @@ import type {
   DrawingView,
   Point,
 } from '../types.js';
-import { project } from './common.js';
+import { drawnText } from '../texts.js';
+import { project, ratioText, visibleLevels } from './common.js';
 
 interface Fork {
   readonly median: [Point, Point];
@@ -25,7 +28,7 @@ interface Fork {
  * Where the median line starts: the first point (Andrews), halfway to the second point in price only
  * (Schiff), or halfway in both time and price (modified Schiff).
  */
-type ForkKind = 'andrews' | 'schiff' | 'modified-schiff';
+type ForkKind = 'andrews' | 'schiff' | 'modified-schiff' | 'inside';
 
 /** Pitchfork geometry in pixels, before extension. */
 function fork(d: Drawing, view: DrawingView, kind: ForkKind): Fork | null {
@@ -40,10 +43,13 @@ function fork(d: Drawing, view: DrawingView, kind: ForkKind): Fork | null {
   const mid = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
   const dx = mid.x - start.x;
   const dy = mid.y - start.y;
+  // The inside pitchfork starts its tines halfway from A to B and from A to C.
+  const upperStart = kind === 'inside' ? lerp(a, b, 0.5) : b;
+  const lowerStart = kind === 'inside' ? lerp(a, c, 0.5) : c;
   return {
     median: [start, mid],
-    upper: [b, { x: b.x + dx, y: b.y + dy }],
-    lower: [c, { x: c.x + dx, y: c.y + dy }],
+    upper: [upperStart, { x: upperStart.x + dx, y: upperStart.y + dy }],
+    lower: [lowerStart, { x: lowerStart.x + dx, y: lowerStart.y + dy }],
   };
 }
 
@@ -53,6 +59,7 @@ function pitchfork(type: string, name: string, kind: ForkKind): DrawingToolDefin
     name,
     category: 'patterns',
     points: 3,
+    styleFields: ['line', 'fill'],
     defaultStyle: { fillColor: 'rgba(41, 98, 255, 0.08)' },
     draw(ctx, d, view, state) {
       const pts = project(d, view);
@@ -81,7 +88,8 @@ function pitchfork(type: string, name: string, kind: ForkKind): DrawingToolDefin
         withAlpha(d.style.lineColor, 0.7),
       );
       line(ctx, pts[1]!, pts[2]!);
-      if (kind !== 'andrews') line(ctx, pts[0]!, f.median[0]);
+      if (kind === 'schiff' || kind === 'modified-schiff') line(ctx, pts[0]!, f.median[0]);
+      if (kind === 'inside') line(ctx, f.upper[0], f.lower[0]);
     },
     distance(d, view, x, y) {
       const f = fork(d, view, kind);
@@ -103,6 +111,78 @@ export const modifiedSchiffPitchfork = pitchfork(
   'Modified Schiff Pitchfork',
   'modified-schiff',
 );
+
+/** Median from A to the middle of B–C; tines from halfway A–B and halfway A–C, parallel to it. */
+export const insidePitchfork = pitchfork('inside-pitchfork', 'Inside Pitchfork', 'inside');
+
+export const PITCHFAN_LEVELS = [0, 0.25, 0.5, 0.75, 1].map((value) => ({ value }));
+
+/** Rays from A through the points at each level's fraction of the way from B to C. */
+function fanRays(
+  d: Drawing,
+  view: DrawingView,
+): { value: number; color?: string; at: Point; ray: [Point, Point] }[] {
+  if (d.points.length < 3) return [];
+  const [a, b, c] = project(d, view) as [Point, Point, Point];
+  if (![a, b, c].every(isFinitePoint)) return [];
+  return visibleLevels(d.style.levels).flatMap((level) => {
+    const at = lerp(b, c, level.value);
+    if (at.x === a.x && at.y === a.y) return [];
+    return [
+      {
+        value: level.value,
+        ...(level.color !== undefined ? { color: level.color } : {}),
+        at,
+        ray: extendSegment(a, at, false, true),
+      },
+    ];
+  });
+}
+
+/** A fan of rays from A through B, C and the levels between them (default quarters). */
+export const pitchfan: DrawingToolDefinition = {
+  type: 'pitchfan',
+  name: 'Pitchfan',
+  category: 'patterns',
+  points: 3,
+  defaultStyle: { levels: PITCHFAN_LEVELS },
+  styleFields: ['line', 'labels', 'levels'],
+  draw(ctx, d, view, state) {
+    const pts = project(d, view);
+    const rays = fanRays(d, view);
+    if (!rays.length) {
+      stroke(ctx, d.style, state);
+      polyline(ctx, pts.filter(isFinitePoint));
+      ctx.stroke();
+      return;
+    }
+    stroke(
+      ctx,
+      { ...d.style, lineStyle: 'dashed', lineWidth: 1 },
+      state,
+      withAlpha(d.style.lineColor, 0.7),
+    );
+    line(ctx, pts[1]!, pts[2]!);
+    for (const r of rays) {
+      stroke(ctx, r.value === 0.5 ? d.style : { ...d.style, lineWidth: 1 }, state, r.color);
+      line(ctx, ...r.ray);
+      if (d.style.showLabels) {
+        label(ctx, drawnText(view, ratioText(r.value)), r.at.x + 4, r.at.y, {
+          color: r.color ?? d.style.lineColor,
+          fontSize: d.style.fontSize - 2,
+          baseline: 'middle',
+          direction: view.direction ?? 'ltr',
+        });
+      }
+    }
+  },
+  distance(d, view, x, y) {
+    const p = { x, y };
+    const rays = fanRays(d, view);
+    if (!rays.length) return distanceToPolyline(p, project(d, view).filter(isFinitePoint));
+    return Math.min(...rays.map((r) => distanceToSegment(p, ...r.ray)));
+  },
+};
 
 /** Least-squares fit of the source values between the two anchor times. */
 export interface Regression {
@@ -281,6 +361,107 @@ export const cyclicLines: DrawingToolDefinition = {
   distance: (d, view, x) => Math.min(...cycleXs(d, view).map((cx) => Math.abs(x - cx))),
 };
 
+const ARC_STEPS = 32;
+
+/**
+ * Half ellipses of one period each, starting at the earlier anchor and repeating to the right. The base is at
+ * the first anchor's price; the second anchor's price sets how high (or deep) they bulge.
+ */
+function cycleArcs(d: Drawing, view: DrawingView): Point[][] {
+  const [a, b] = d.points as [Anchor, Anchor];
+  const la = view.timeToLogical(a.time);
+  const lb = view.timeToLogical(b.time);
+  const period = Math.abs(lb - la);
+  if (!(period >= 0.5)) return [];
+  const baseY = view.priceToY(a.price);
+  const height = view.priceToY(b.price) - baseY;
+  const start = Math.min(la, lb);
+  const arcs: Point[][] = [];
+  for (let k = 0; k < 2000; k++) {
+    const x0 = view.logicalToX(start + k * period);
+    const x1 = view.logicalToX(start + (k + 1) * period);
+    if (!Number.isFinite(x0) || x0 > view.width + 10) break;
+    if (x1 < -10) continue;
+    const cx = (x0 + x1) / 2;
+    const rx = (x1 - x0) / 2;
+    const pts: Point[] = [];
+    for (let i = 0; i <= ARC_STEPS; i++) {
+      const angle = (Math.PI * i) / ARC_STEPS;
+      pts.push({ x: cx - rx * Math.cos(angle), y: baseY + height * Math.sin(angle) });
+    }
+    arcs.push(pts);
+  }
+  return arcs;
+}
+
+/** Time cycles: repeating half ellipses whose width is the time between the two anchors. */
+export const timeCycles: DrawingToolDefinition = {
+  type: 'time-cycles',
+  name: 'Time Cycles',
+  category: 'patterns',
+  points: 2,
+  defaultStyle: { lineWidth: 1, fillColor: 'rgba(41, 98, 255, 0.08)' },
+  styleFields: ['line', 'fill'],
+  draw(ctx, d, view, state) {
+    const arcs = cycleArcs(d, view);
+    if (!arcs.length) {
+      const [a, b] = project(d, view) as [Point, Point];
+      stroke(ctx, d.style, state);
+      line(ctx, a, b);
+      return;
+    }
+    for (const pts of arcs) {
+      polyline(ctx, pts);
+      ctx.closePath();
+      ctx.fillStyle = d.style.fillColor;
+      ctx.fill();
+      stroke(ctx, d.style, state);
+      polyline(ctx, pts);
+      ctx.stroke();
+    }
+  },
+  distance(d, view, x, y) {
+    const arcs = cycleArcs(d, view);
+    if (!arcs.length) {
+      const [a, b] = project(d, view) as [Point, Point];
+      return distanceToSegment({ x, y }, a, b);
+    }
+    return Math.min(...arcs.map((pts) => distanceToPolyline({ x, y }, pts)));
+  },
+};
+
+/**
+ * Sine wave through the two anchors: the first is an extreme and the second the next opposite extreme, so
+ * the distance between them is half a period. The wave runs across the whole pane.
+ */
+function sinePoints(d: Drawing, view: DrawingView): Point[] {
+  const [a, b] = project(d, view) as [Point, Point];
+  const half = b.x - a.x;
+  if (!(Math.abs(half) >= 1)) return [a, b];
+  const middle = (a.y + b.y) / 2;
+  const amplitude = (a.y - b.y) / 2;
+  const step = Math.max(1, Math.min(4, Math.abs(half) / 16));
+  const pts: Point[] = [];
+  for (let x = -step; x <= view.width + step; x += step)
+    pts.push({ x, y: middle + amplitude * Math.cos((Math.PI * (x - a.x)) / half) });
+  return pts;
+}
+
+export const sineLine: DrawingToolDefinition = {
+  type: 'sine-line',
+  name: 'Sine Line',
+  category: 'patterns',
+  points: 2,
+  defaultStyle: { lineWidth: 1 },
+  styleFields: ['line'],
+  draw(ctx, d, view, state) {
+    stroke(ctx, d.style, state);
+    polyline(ctx, sinePoints(d, view));
+    ctx.stroke();
+  },
+  distance: (d, view, x, y) => distanceToPolyline({ x, y }, sinePoints(d, view)),
+};
+
 export const elliottTriangle = wave('elliott-triangle', 'Elliott Triangle Wave (ABCDE)', [
   '(0)',
   '(A)',
@@ -307,6 +488,8 @@ export const patternTools = [
   pitchforkTool,
   schiffPitchfork,
   modifiedSchiffPitchfork,
+  insidePitchfork,
+  pitchfan,
   regressionChannel,
   elliottImpulse,
   elliottCorrection,
@@ -314,4 +497,6 @@ export const patternTools = [
   elliottDoubleCombo,
   elliottTripleCombo,
   cyclicLines,
+  timeCycles,
+  sineLine,
 ];

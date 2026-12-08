@@ -1,5 +1,6 @@
 import { distance, distanceToBox, distanceToSegment, inBox } from '../geometry.js';
 import { estimateTextBox, label, line, stroke } from '../render.js';
+import { userText } from '../texts.js';
 import type { DrawingToolDefinition } from '../types.js';
 import { project } from './common.js';
 
@@ -12,7 +13,7 @@ export const text: DrawingToolDefinition = {
   defaultText: 'Text',
   draw(ctx, d, view, state) {
     const [a] = project(d, view);
-    const box = label(ctx, d.text || ' ', a!.x, a!.y, {
+    const box = label(ctx, userText(d.text) || ' ', a!.x, a!.y, {
       color: d.style.textColor,
       fontSize: d.style.fontSize,
       background: d.style.fillColor,
@@ -26,7 +27,7 @@ export const text: DrawingToolDefinition = {
     const [a] = project(d, view);
     return distanceToBox(
       { x, y },
-      estimateTextBox(d.text || ' ', a!.x, a!.y, d.style.fontSize),
+      estimateTextBox(userText(d.text) || ' ', a!.x, a!.y, d.style.fontSize),
       true,
     );
   },
@@ -53,7 +54,7 @@ export const note: DrawingToolDefinition = {
     ctx.textBaseline = 'middle';
     ctx.fillText('i', a!.x, a!.y + 0.5);
     if (state.selected || state.hovered) {
-      label(ctx, d.text, a!.x + PIN_RADIUS + 6, a!.y, {
+      label(ctx, userText(d.text), a!.x + PIN_RADIUS + 6, a!.y, {
         color: d.style.textColor,
         fontSize: d.style.fontSize,
         baseline: 'middle',
@@ -84,7 +85,7 @@ export const callout: DrawingToolDefinition = {
     ctx.arc(target!.x, target!.y, 3, 0, Math.PI * 2);
     ctx.fillStyle = d.style.lineColor;
     ctx.fill();
-    label(ctx, d.text || ' ', at!.x, at!.y, {
+    label(ctx, userText(d.text) || ' ', at!.x, at!.y, {
       color: d.style.textColor,
       fontSize: d.style.fontSize,
       background: d.style.fillColor,
@@ -95,9 +96,9 @@ export const callout: DrawingToolDefinition = {
   distance(d, view, x, y) {
     const [target, at] = project(d, view);
     const box = estimateTextBox(
-      d.text || ' ',
+      userText(d.text) || ' ',
       at!.x,
-      at!.y - (d.style.fontSize * 1.3 * d.text.split('\n').length) / 2,
+      at!.y - (d.style.fontSize * 1.3 * userText(d.text).split('\n').length) / 2,
       d.style.fontSize,
       6,
     );
@@ -113,7 +114,7 @@ export const priceLabel: DrawingToolDefinition = {
   defaultStyle: { fillColor: '#2962ff', textColor: '#ffffff' },
   draw(ctx, d, view) {
     const [a] = project(d, view);
-    const text = d.text || view.formatPrice(d.points[0]!.price);
+    const text = userText(d.text) || view.formatPrice(d.points[0]!.price);
     const box = label(ctx, text, a!.x + 10, a!.y - 12, {
       color: d.style.textColor,
       fontSize: d.style.fontSize,
@@ -131,7 +132,7 @@ export const priceLabel: DrawingToolDefinition = {
   },
   distance(d, view, x, y) {
     const [a] = project(d, view);
-    const text = d.text || view.formatPrice(d.points[0]!.price);
+    const text = userText(d.text) || view.formatPrice(d.points[0]!.price);
     const box = estimateTextBox(
       text,
       a!.x + 10,

@@ -13,6 +13,7 @@ import { HOUR, generateBars, installCanvasMock } from '@market-chart/testing';
 import type { ChartUi } from '../chart-ui.js';
 import { UiPreferencesStore } from '../preferences.js';
 import { ChartInterface, ChartSettings, useChartUi } from './index.js';
+import { UI_CSS } from './styles.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -122,6 +123,12 @@ describe('<ChartInterface>', () => {
       'Trend Line',
     );
     expect(sidebar.querySelector('[role="group"][aria-label="Fibonacci"]')).not.toBeNull();
+    // Long names are cut with an ellipsis by CSS; the full name stays available as a tooltip.
+    const label = sidebar.querySelector('[data-action="tool.trend-line"] .mc-ui-btn-label')!;
+    expect(label.getAttribute('title')).toBe('Trend Line');
+    expect(UI_CSS).toMatch(
+      /\.mc-ui-sidebar\[data-mode="expanded"\] \.mc-ui-btn-label \{[^}]*text-overflow: ellipsis/,
+    );
     expect(container.querySelector('.mc-ui-interface')!.getAttribute('dir')).toBe('ltr');
   });
 
@@ -275,6 +282,178 @@ describe('<ChartInterface>', () => {
       width.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(drawings.get(line.id)!.style.lineWidth).toBe(3);
+  });
+
+  it('shows only the style fields a drawing tool uses (extend for channels, no fill for an info line)', async () => {
+    await mount(<App />);
+    const { chart, ui } = current;
+    const series = chart!.series()[0]!;
+    const drawings = ui!.capabilities.drawings!;
+    const price = bars[170]!.high + 3;
+    const flat = drawings.add({
+      type: 'flat-top-bottom',
+      seriesId: series.id,
+      points: [
+        { time: bars[160]!.time, price: price + 4 },
+        { time: bars[180]!.time, price: price + 6 },
+        { time: bars[170]!.time, price },
+      ],
+    });
+    const openProperties = async (x: number, y: number) => {
+      act(() => chart!.render());
+      rightClick(x, y);
+      await flush();
+      const props = [
+        ...document.querySelectorAll<HTMLElement>('.mc-ui-menu [role="menuitem"]'),
+      ].find((n) => n.textContent === 'Properties…')!;
+      await act(async () => props.click());
+      await flush();
+      return document.querySelector<HTMLElement>('[role="dialog"]')!;
+    };
+    const checkbox = (scope: ParentNode, text: string) =>
+      [...scope.querySelectorAll('label')]
+        .find((l) => l.textContent?.trim() === text)
+        ?.querySelector<HTMLInputElement>('input') ?? null;
+    let dialog = await openProperties(
+      chart!.timeScale().logicalToCoordinate(170),
+      series.priceToCoordinate(price)!,
+    );
+    expect(dialog.textContent).toContain('Fill');
+    const extendRight = checkbox(dialog, 'Extend right')!;
+    expect(extendRight).not.toBeNull();
+    await act(async () => extendRight.click());
+    expect(drawings.get(flat.id)!.style.extendRight).toBe(true);
+    await act(async () => {
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    drawings.remove(flat.id);
+    drawings.add({
+      type: 'info-line',
+      seriesId: series.id,
+      points: [
+        { time: bars[160]!.time, price },
+        { time: bars[180]!.time, price },
+      ],
+    });
+    dialog = await openProperties(
+      chart!.timeScale().logicalToCoordinate(170),
+      series.priceToCoordinate(price)!,
+    );
+    expect(dialog.textContent).not.toContain('Fill');
+    expect(checkbox(dialog, 'Extend right')).toBeNull();
+    expect(checkbox(dialog, 'Show labels')).not.toBeNull();
+    await act(async () => {
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    drawings.clear();
+    // Levels such as ⅓ are shown rounded and stay exact until edited.
+    const fan = drawings.add({
+      type: 'speed-resistance-fan',
+      seriesId: series.id,
+      points: [
+        { time: bars[160]!.time, price },
+        { time: bars[180]!.time, price: price - 30 },
+      ],
+    });
+    dialog = await openProperties(
+      chart!.timeScale().logicalToCoordinate(180),
+      series.priceToCoordinate(price - 10)!,
+    );
+    const level = dialog.querySelector<HTMLInputElement>(
+      'input[type="number"][aria-label="Levels 1"]',
+    )!;
+    expect(level.value).toBe('0.333333');
+    expect(level.step).toBe('any');
+    expect(drawings.get(fan.id)!.style.levels[0]!.value).toBe(1 / 3);
+    await act(async () => {
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    drawings.clear();
+    // The highlighter is 12 px wide: the width field shows that, and wider widths can be picked.
+    const ink = drawings.add({
+      type: 'highlighter',
+      seriesId: series.id,
+      points: [
+        { time: bars[160]!.time, price },
+        { time: bars[180]!.time, price },
+      ],
+    });
+    dialog = await openProperties(
+      chart!.timeScale().logicalToCoordinate(170),
+      series.priceToCoordinate(price)!,
+    );
+    expect(dialog.textContent).not.toContain('Fill');
+    const width = dialog.querySelector<HTMLSelectElement>('select[aria-label="Width"]')!;
+    expect(width.value).toBe('12');
+    expect([...width.options].map((o) => o.value)).toEqual(
+      expect.arrayContaining(['1', '4', '8', '12', '20']),
+    );
+    await act(async () => {
+      width.value = '20';
+      width.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(drawings.get(ink.id)!.style.lineWidth).toBe(20);
+  });
+
+  it('saves, applies and deletes style templates and sets the default style from the properties dialog', async () => {
+    await mount(<App />);
+    const { chart, ui } = current;
+    const series = chart!.series()[0]!;
+    const drawings = ui!.capabilities.drawings!;
+    const bar = bars[170]!;
+    const line = drawings.add({
+      type: 'horizontal-line',
+      seriesId: series.id,
+      points: [{ time: bar.time, price: bar.high + 3 }],
+      style: { lineColor: '#ff0000', lineWidth: 3 },
+    });
+    act(() => chart!.render());
+    rightClick(
+      chart!.timeScale().logicalToCoordinate(170) + 30,
+      series.priceToCoordinate(bar.high + 3)!,
+    );
+    await flush();
+    const props = [...document.querySelectorAll<HTMLElement>('.mc-ui-menu [role="menuitem"]')].find(
+      (n) => n.textContent === 'Properties…',
+    )!;
+    await act(async () => props.click());
+    await flush();
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const button = (text: string) =>
+      [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent === text,
+      )!;
+    const name = dialog.querySelector<HTMLInputElement>('input[aria-label="Template name"]')!;
+    expect(name).not.toBeNull();
+    expect(button('Save template').disabled).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Red');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => button('Save template').click());
+    // The save button is disabled again; the focus stays in the dialog (Escape still closes it).
+    expect(document.activeElement).toBe(name);
+    expect(drawings.styleTemplates('horizontal-line').map((t) => t.name)).toEqual(['Red']);
+    expect(drawings.styleTemplates('horizontal-line')[0]!.style.lineColor).toBe('#ff0000');
+    // Saved templates are listed; applying one restyles the drawing.
+    drawings.saveStyleTemplate('horizontal-line', 'Thin', { lineWidth: 1 });
+    await flush();
+    const list = dialog.querySelector<HTMLSelectElement>('select[aria-label="Templates"]')!;
+    expect([...list.options].map((o) => o.textContent)).toEqual(['Red', 'Thin']);
+    await act(async () => {
+      list.value = 'Thin';
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => button('Apply').click());
+    expect(drawings.get(line.id)!.style.lineWidth).toBe(1);
+    await act(async () => button('Delete template').click());
+    expect(drawings.styleTemplates('horizontal-line').map((t) => t.name)).toEqual(['Red']);
+    // The drawing's look becomes the default for new drawings of its tool, and back.
+    await act(async () => button('Use as default for new drawings').click());
+    expect(drawings.toolStyle('horizontal-line').lineWidth).toBe(1);
+    expect(button('Reset default style').disabled).toBe(false);
+    await act(async () => button('Reset default style').click());
+    expect(drawings.toolStyle('horizontal-line')).toEqual({});
   });
 });
 

@@ -3,6 +3,9 @@ import type { ActionContext, SubmenuItem, UiActionDefinition } from '../types.js
 import { copyText } from '../util.js';
 import { formatPrice, formatTime } from './helpers.js';
 
+/** `ALIGN_EDGES` of drawing-tools (ui only imports its types). */
+const ALIGN_EDGES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const;
+
 const POINT = ['candlestick', 'series'] as const;
 const DRAWING = ['drawing', 'drawingHandle'] as const;
 
@@ -206,8 +209,12 @@ export function drawingActions(): UiActionDefinition[] {
       shortcut: 'Mod+D',
       run: (ctx) => {
         const drawings = ctx.capabilities.drawings!;
-        drawings.copy(selected(ctx));
-        drawings.paste();
+        // Managers from drawing-tools before 0.6 duplicate through the clipboard.
+        if (typeof drawings.duplicate === 'function') drawings.duplicate(selected(ctx));
+        else {
+          drawings.copy(selected(ctx));
+          drawings.paste();
+        }
       },
     },
     {
@@ -232,6 +239,81 @@ export function drawingActions(): UiActionDefinition[] {
       run: (ctx) => {
         ctx.capabilities.drawings!.paste();
       },
+    },
+    {
+      ...base,
+      id: 'drawing.favorite',
+      label: (ctx) =>
+        ctx.t(
+          ctx.capabilities.drawings!.favoriteTools().includes(current(ctx)?.type ?? '')
+            ? 'drawing.unfavorite'
+            : 'drawing.favorite',
+        ),
+      icon: 'star',
+      category: 'drawing',
+      order: 60,
+      isVisible: (ctx) =>
+        !!current(ctx) && typeof ctx.capabilities.drawings!.favoriteTools === 'function',
+      isActive: (ctx) =>
+        ctx.capabilities.drawings!.favoriteTools().includes(current(ctx)?.type ?? ''),
+      run: (ctx) => {
+        const drawings = ctx.capabilities.drawings!;
+        const type = current(ctx)!.type;
+        drawings.setFavoriteTool(type, !drawings.favoriteTools().includes(type));
+      },
+    },
+    {
+      ...base,
+      id: 'drawing.templates',
+      label: 'drawing.templates',
+      icon: 'palette',
+      category: 'drawing',
+      order: 70,
+      isVisible: (ctx) =>
+        !!current(ctx) && typeof ctx.capabilities.drawings!.styleTemplates === 'function',
+      submenu: (ctx) => {
+        const drawings = ctx.capabilities.drawings!;
+        const drawing = current(ctx)!;
+        // Templates are per tool: they go on the selected drawings of this drawing's tool.
+        const sameTool = () =>
+          selected(ctx).filter((id) => drawings.get(id)?.type === drawing.type);
+        const items: SubmenuItem[] = drawings.styleTemplates(drawing.type).map((t, i) => ({
+          id: `template-${i}`,
+          label: t.name,
+          run: () => drawings.setStyle(t.style, sameTool()),
+        }));
+        items.push(
+          {
+            id: 'set-default',
+            label: 'template.setDefault',
+            separatorBefore: items.length > 0,
+            run: () => drawings.setToolStyle(drawing.type, drawing.style),
+          },
+          {
+            id: 'reset-default',
+            label: 'template.resetDefault',
+            disabled: Object.keys(drawings.toolStyle(drawing.type)).length === 0,
+            run: () => drawings.setToolStyle(drawing.type, null),
+          },
+        );
+        return items;
+      },
+    },
+    {
+      ...base,
+      id: 'drawing.align',
+      label: 'drawing.align',
+      icon: 'align',
+      category: 'drawing-arrange',
+      order: 45,
+      isVisible: (ctx) =>
+        selected(ctx).length > 1 && typeof ctx.capabilities.drawings!.align === 'function',
+      submenu: (ctx) =>
+        ALIGN_EDGES.map((edge) => ({
+          id: edge,
+          label: `align.${edge}`,
+          run: () => ctx.capabilities.drawings!.align(edge, selected(ctx)),
+        })),
     },
     {
       ...base,

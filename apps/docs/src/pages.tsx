@@ -18,7 +18,7 @@ export const PACKAGES = [
   ['core', 'Engine: data, scales, rendering, interaction, events, plugins'],
   ['react', 'React components, hooks, provider, layouts and SSR'],
   ['indicators', '44 incremental indicators and the chart manager'],
-  ['drawing-tools', '42 drawing tools, selection, magnet, undo/redo'],
+  ['drawing-tools', '83 drawing tools, selection, magnet, undo/redo, per-symbol drawings'],
   ['charts', 'Heikin-Ashi, Renko, Kagi, P&F, footprint, heatmap, profiles, compare symbols'],
   ['overview', 'Market map, heat map grid, correlation matrix, depth chart, sparklines'],
   ['datafeed', 'Datafeed contract, adapters, realtime and history paging'],

@@ -103,7 +103,7 @@ hydration.
 | `fa` | فارسی   | RTL       | `fa-IR`           | Persian digits                            |
 | `ar` | العربية | RTL       | `ar-u-nu-arab`    | Arabic-Indic digits; all six plural forms |
 
-The dictionaries cover all built-in interface texts: menus, toolbars, settings, the 42 drawing tools and the
+The dictionaries cover all built-in interface texts: menus, toolbars, settings, the 83 drawing tools and the
 25 most common indicators. Other indicators show their English names.
 
 ## Limitations
