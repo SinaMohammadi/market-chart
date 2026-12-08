@@ -1,5 +1,19 @@
 # @market-chart/react
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+- Updated dependencies [7291551]
+  - @market-chart/i18n@0.6.0
+  - @market-chart/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

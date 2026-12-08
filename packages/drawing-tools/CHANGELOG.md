@@ -1,5 +1,111 @@
 # @market-chart/drawing-tools
 
+## 0.6.0
+
+### Minor Changes
+
+- 7291551: Annotation drawing tools: anchored text, comment balloon, signpost, flag mark, arrow marks up and down, and
+  price note (78 tools in all).
+
+  - drawing-tools: tools can keep their anchors on the pane instead of in time and price (`space: 'pane'`,
+    fractions 0…1 of the pane's width and height): anchored text stays at the same place on screen, is moved by
+    the dragged pixels, is never snapped by the magnet, and anchors outside the pane are refused by `add()` and
+    `load()`. Enter with one unlocked text drawing selected asks for its text (`textEdit`), the keyboard path to
+    a double-click. The text of every text tool, including the existing text, note, callout and price label, is
+    now drawn after `safeText` line by line, so control and bidi-control characters typed by users do not reach
+    the canvas. New export: `userText`.
+  - i18n: English, Persian and Arabic names of the new tools.
+  - ui: the new tools in the Text flyout of the sidebar, each with its own icon.
+
+- 7291551: Six chart pattern tools: XABCD and cypher (harmonic ratios on dashed connectors, filled triangles), ABCD,
+  three drives, head and shoulders (filled humps, neckline, named parts) and triangle pattern (sides to the
+  apex, filled) (62 tools in all).
+
+  - drawing-tools: `DrawingTexts` gains `leftShoulder`, `head` and `rightShoulder` for the head and shoulders
+    names. Ratios and letters use the chart's digits and are drawn left to right in a right-to-left chart.
+  - i18n: English, Persian and Arabic names of the new tools and `drawingText.leftShoulder`, `drawingText.head`
+    and `drawingText.rightShoulder`.
+  - ui: the new tools in the Patterns flyout with their own icons; the head and shoulders names follow the
+    interface language.
+
+- 7291551: Seven more drawing tools: speed resistance fan, speed resistance arcs, Fibonacci circles, Fibonacci spiral,
+  trend-based Fibonacci time, time cycles and sine line (56 tools in all).
+
+  - drawing-tools: the new tools declare their `styleFields`, and the Fibonacci ones take their fractions from
+    `levels`. Their level numbers use the chart's digits and are drawn left to right in a right-to-left chart.
+    Right-to-left detection in labels no longer counts the Arabic percent, decimal and thousands signs
+    (U+066A–066C) as letters, so localized numbers keep left-to-right order.
+  - i18n: English, Persian and Arabic names of the new tools.
+  - ui: the new tools in the sidebar with their own icons; `toolIcon` prefers a tool's own icon over the
+    generic Fibonacci one. Long tool names in the expanded sidebar end with an ellipsis and show in full as a
+    tooltip. The properties dialog shows level values rounded to six decimals (a level of 1/3 stays exact until
+    it is edited) and accepts any step.
+
+- 7291551: Seven more drawing tools: info line (price change, bars, time, angle and length), trend angle, cross line,
+  flat top/bottom, disjoint channel, inside pitchfork and pitchfan (49 tools in all).
+
+  - drawing-tools: `DrawingManager.setTexts`/`texts` and the `texts` option for the words tools draw on the chart
+    (cleaned with `safeText`); labels follow the chart's `localization.localizeNumbers` digits; `formatDuration`
+    takes texts; `DrawingView.texts` and `localizeDigits` (optional); `styleFields` on tool definitions and
+    `DEFAULT_STYLE_FIELDS`; geometry helpers `lineAngle`, `lerp`, `distanceToPolygon`, `pointInPolygon`.
+  - i18n: English, Persian and Arabic names of the new tools, `drawingText.*` words, `style.extendLeft`,
+    `style.extendRight` and `style.levels`.
+  - ui: the new tools in the sidebar with their own icons; the properties dialog shows only the fields a tool uses,
+    with new extend left/right and levels fields; the drawing manager gets the translated words when the language
+    changes.
+
+- 7291551: Measure and projection drawing tools: bars pattern, projection, forecast, anchored VWAP and anchored volume
+  profile (83 tools in all), and a measure ruler.
+
+  - drawing-tools: the measure ruler shows the price change, percent, bars and time between two points without
+    making a drawing: Shift+drag on empty chart space, or `setActiveTool(RULER_TOOL)` and a drag (touch too). It
+    follows the magnet, stays until the next press or Escape, and is reported by `measurement()` and the
+    `measure` event. A forecast says whether the price reached its target by its time (`reached` / `missed`
+    texts); the anchored VWAP (with optional deviation bands) and the anchored volume profile follow new bars.
+    Tools can move only some anchors with the body (`moveBody`), and `handles` receives the computed data. The
+    price, date and date-and-price ranges now label their bars and time in the chart's words and digits. New
+    exports: `RULER_TOOL`, `Measurement`.
+  - i18n: English, Persian and Arabic names of the new tools and the ruler, and the forecast words.
+  - ui: the new tools and the ruler (`tool.ruler`) in the Measure flyout of the sidebar, each with its own icon;
+    the forecast words follow the language.
+
+- 7291551: Shapes and freehand drawing tools: triangle, rotated rectangle, polyline (open or closed), path (with an arrow
+  head), arc, curve, double curve, brush and highlighter, plus an eraser (71 tools in all).
+
+  - drawing-tools: tools can take a variable number of points (`maxPoints`), be drawn freehand
+    (`input: 'freehand'`, one press-drag, smoothed and simplified to at most 1000 points) or be closed by
+    clicking the first point (`closable`). Polylines and paths end with Enter, a double-click or a second click
+    on the last point; Backspace takes back the last point while placing. `ERASER_TOOL` turns the pointer into
+    an eraser that removes the unlocked drawings it touches, one undo step per gesture. New `freehand` category
+    (also in `useDrawingToolbar`). Snapshots are now version 2 (`DRAWINGS_SCHEMA_VERSION`); version 1 snapshots
+    load unchanged. New exports: `ERASER_TOOL`, `MAX_TOOL_POINTS`, `pointRange`, `geometry.simplifyPath`.
+  - i18n: English, Persian and Arabic names of the new tools, the eraser and the freehand group.
+  - ui: the new tools in the sidebar (path with the lines, shapes in their flyout, a Freehand flyout with
+    brush, highlighter and the eraser), each with its own icon.
+
+- 7291551: Drawing workflow: keyboard nudge, select all, duplicate, Alt+drag copies, align, lock all and hide all,
+  favourite tools, per-tool default styles and style templates, and drawings per symbol.
+
+  - drawing-tools: with drawings selected, the arrow keys move them a bar left or right (Shift: 10) or a pixel up
+    or down (Shift: 10), and quick presses are one undo step; Ctrl/⌘+A selects every drawing; Alt+drag on a
+    drawing drags a copy. New manager methods: `selectAll()`, `duplicate()`, `nudge()`, `align()` (left, center,
+    right, top, middle, bottom), `setStyle()` for several drawings, `setDrawingsLocked()` / `setDrawingsHidden()`
+    (view modes, `modeChange` event), `setFavoriteTool()`, `setToolStyle()` (the style new drawings of a tool start
+    with), `saveStyleTemplate()` / `removeStyleTemplate()`, and `toolPreferences()` / `loadToolPreferences()` to
+    store them as JSON (`preferencesChange` event; untrusted input is checked entry by entry). `SymbolDrawings`
+    (`createSymbolDrawings(manager)`) keeps separate drawings for each symbol on one chart, with a validated
+    `snapshot()` / `load()`. `useDrawingToolbar()` also returns `favorites`, `drawingsLocked` and `drawingsHidden`.
+  - i18n: English, Persian and Arabic words for the new sidebar buttons, menu entries and dialog fields.
+  - ui: interface preferences version 4 keep the drawing manager's tool preferences (`drawingTools`, synced both
+    ways). The sidebar gains a favourites star with one button per favourite tool, "Lock all drawings" and "Hide
+    all drawings"; a drawing's context menu gains favourite, style templates and (with two or more selected)
+    align entries, and Duplicate no longer goes through the clipboard. The drawing properties dialog saves,
+    applies and deletes style templates and sets or resets the tool's default style.
+
+### Patch Changes
+
+- @market-chart/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

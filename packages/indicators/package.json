@@ -1,6 +1,6 @@
 {
   "name": "@market-chart/indicators",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Incremental technical indicator engine and chart integration for @market-chart/core.",
   "license": "MIT",
   "repository": {
