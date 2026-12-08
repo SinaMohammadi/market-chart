@@ -1,5 +1,47 @@
 # @market-chart/overview
 
+## 0.7.0
+
+### Minor Changes
+
+- 508617d: Altcoin season index: `altcoinSeasonIndex(assets, benchmark, options)` gives, for each UTC day, the percentage of the largest `topN` assets (default 100) whose price did better than a benchmark such as bitcoin over `windowDays` (default 90). 75 or more is altcoin season and 25 or less bitcoin season (`bounds`, `altcoinSeason`). Your application passes the prices, the market caps that rank the assets (one number or a history) and the symbols to `exclude`, such as stablecoins and wrapped tokens. `altcoinSeasonReturns` lists each asset's change behind the newest value. Inputs are bounded.
+- 508617d: Altcoin season views, each also a React component: `createAltcoinSeasonScale` (a horizontal scale from bitcoin season to altcoin season with a marker and earlier values), `createAltcoinSeasonBars` (the sorted change of each asset with the benchmark as a line across them) and `createAltcoinSeasonHistory` (the index over time on its three seasons). Colours, limits, texts, order, baseline and the rest can be changed. Cards, keyboard, screen-reader table, English, Persian and Arabic as in the other views.
+
+  The sentiment gauge has `shape: 'line'`, a horizontal bar that takes the same options as the ring. Bands have `fromExclusive`, and `altcoinSeasonBands` gives the three seasons as bands for any of these views.
+
+- 508617d: Change everything about the sentiment gauge; the defaults look as before. `bands` sets 1 to 12 bands with your own names, colours and limits, `range` any scale, and `valueFormat` how values are written; the sentiment history takes the same options. The gauge also has `ring` (bands, gradient or progress), `arc`, `thickness`, `bandGap`, `inactiveOpacity`, `pointer`, `pointerColor`, `valueColor`, `showValue`, `showBand`, `ticks`, `caption`, `comparisonPosition` and a duration for `animate`. All of them can change while the view runs.
+
+  Every overview view has a `messages` option that replaces any of its texts by key. `sentimentComparisons` takes the range of the history as its second argument.
+
+- 508617d: Market dominance: `marketDominance` computes the share of the largest assets and of the others in the total market cap for each UTC day, from the market caps your application passes in, and `dominanceSnapshot` one day of it with the change of each share. `createDominanceHistory` draws the shares over time as stacked areas or lines, `createDominanceDonut` one day as a donut or a pie with a list; both are also React components. Colours, names, number formats, the hole, gaps, start angle and centre texts can be changed. Cards, keyboard, screen-reader table, English, Persian and Arabic as in the other views.
+
+  For your own views: rows of a card can have a colour (`ViewCardRow.color`), `CanvasView.hits` decides whether a point is on an item, and the legend of a `TimePlotView` wraps when it has more than two names.
+
+- 508617d: Market-wide RSI. `marketRsi` computes the relative strength index of each asset from the prices your application passes in, for days or other steps from a minute to a week, and their average over time, all alike or weighted by market cap. `createMarketRsiScatter` draws one dot per asset by market cap (or your own value) over oversold, neutral and overbought zones with the average as a line; `createMarketRsiGauge` shows the average on the sentiment gauge; both are also React components. Zones, colours, scales, texts and number formats can be changed, and `marketRsiBands` brings the zones to the other sentiment views. Cards, keyboard, screen-reader table, English, Persian and Arabic as in the other views.
+- 508617d: Sentiment gauge: `createSentimentGauge` and the React component `SentimentGaugeView` show a 0 to 100 value on a half circle with five bands (extreme fear, fear, neutral, greed, extreme greed), a needle that moves to new values (not with reduced motion), the band's name and earlier values to compare with, each with a hover card and its place on the scale. The value is a `role="meter"` for assistive technology. `sentimentBand` names the band of a value and `sentimentComparisons` finds yesterday, last week, last month and the year's high and low in a history. Texts in English, Persian and Arabic. The application supplies the values; the package fetches nothing.
+
+  `CanvasView` has two new hooks for views of your own: `sameItem` (keep keyboard focus across data updates) and `outlineColor`. Dates of the sparkline and the gauge share the `DateOptions` type.
+
+  Fixed: in right-to-left hover cards of every view, the sign of a number now stands in front of its digits; sparkline dates in Arabic with `nativeDigits` (without an `I18n`) now use Arabic digits.
+
+- 508617d: Sentiment history: `createSentimentHistory` and the React component `SentimentHistoryView` draw a 0 to 100 sentiment value over time with its five bands shaded behind it and an optional price on a second scale. Buttons switch between 30 days, 1 year and everything (`periods`, `period`, `period` event); hovering or the arrow keys show a crosshair with both values and a card. Lines break at long gaps. Texts in English, Persian and Arabic; time runs to the right in every language. `TimePlotView` is the base class for views of your own with a time axis.
+
+  `CanvasView` has two more hooks, `firstFocus` and `neighbour`, and leaves keys pressed on a control inside the view to that control. In every view, the arrow keys, Home and End now move the card even while the mouse rests on the view. The React components now pass only changed options to the view, so a period chosen with a button stays when another prop changes.
+
+- 508617d: Composite sentiment index: `sentimentIndex(components, options)` turns measures your application supplies (volatility, momentum, volume, dominance and so on) into one 0 to 100 value per UTC day. Each reading is ranked among the component's readings of a lookback window (default 365 days), `invert` turns the ranks around, and the scores are averaged by `weight`. Every point lists the scores behind it and how much of the weight had data. Inputs are bounded, and later days never change earlier values.
+
+  Fixed: in right-to-left layouts the market map, heat map and correlation matrix drew the sign and percent mark of a value behind its digits, and the depth chart drew its size axis over the plot. A Persian or Arabic name no longer reorders the change drawn after it, in any layout. `CanvasView` has a `drawText` helper for views of your own that does the same.
+
+- 508617d: Total market and a cap-weighted index. `totalMarket` adds up the market caps and volumes your application passes in for each UTC day; `indexOf` computes a daily index of the largest assets weighted by market cap, rebalanced weekly, monthly, quarterly, yearly, on your own dates or never, with an optional limit for single weights, the changes on each rebalancing day and the newest weights. `createTotalMarket` draws a total with volume bars under it and `createMarketIndex` an index with its rebalancing days, on a linear or logarithmic scale; both are also React components. Colours, names, number formats and the height of the bars can be changed. Cards, keyboard, screen-reader table, English, Persian and Arabic as in the other views.
+
+  The index is for display and analysis only, not a licensed or administered benchmark: see the package README and the legal notes before using such a value as the reference for a financial product.
+
+  Legends of a `TimePlotView` that contain values now wrap instead of cutting them off.
+
+### Patch Changes
+
+- @market-chart/core@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
