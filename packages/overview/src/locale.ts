@@ -27,7 +27,7 @@ export interface LocaleOptions {
   readonly locale?: string;
   readonly direction?: 'ltr' | 'rtl';
   readonly nativeDigits?: boolean;
-  /** Your own texts by key, e.g. `{ 'overview.sentiment.greed': 'Hot' }`; the others stay as they are. */
+  /** Your own texts by key, e.g. `{ 'overview.sentiment.high': 'Hot' }`; the others stay as they are. */
   readonly messages?: OverviewTexts;
 }
 
@@ -56,8 +56,16 @@ export function translatorFor(options: LocaleOptions): Translate {
   return (key, values) => {
     const text = own.get(key);
     if (typeof text !== 'string') return translate(key, values);
-    // The separator's spaces matter; `safeText` would trim them.
-    return interpolate(key === 'overview.separator' ? text : safeText(text, 200), values);
+    // The separator's spaces matter: `safeText` would trim them, so it cleans the parts between them.
+    const clean =
+      key === 'overview.separator'
+        ? text
+            .split(' ')
+            .slice(0, 10)
+            .map((part) => safeText(part, 10))
+            .join(' ')
+        : safeText(text, 200);
+    return interpolate(clean, values);
   };
 }
 
@@ -175,7 +183,7 @@ export function formatDate(
   options: LocaleOptions & DateOptions,
   withTime = false,
 ): string {
-  if (options.formatTime) return options.formatTime(time);
+  if (options.formatTime) return safeText(options.formatTime(time), 60);
   return intlDate(time, options, {
     dateStyle: 'medium',
     ...(withTime ? { timeStyle: 'short' as const } : {}),

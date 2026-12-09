@@ -17,25 +17,25 @@ const NOW = Date.UTC(2026, 11, 5);
 
 describe('sentimentBand', () => {
   it('splits 0 to 100 into five equal bands; a bound belongs to the band above it', () => {
-    expect(SENTIMENT_BANDS).toEqual(['extremeFear', 'fear', 'neutral', 'greed', 'extremeGreed']);
+    expect(SENTIMENT_BANDS).toEqual(['veryLow', 'low', 'neutral', 'high', 'veryHigh']);
     expect([0, 19.9, 20, 40, 59.9, 60, 79.9, 80, 100].map((v) => sentimentBand(v))).toEqual([
-      'extremeFear',
-      'extremeFear',
-      'fear',
+      'veryLow',
+      'veryLow',
+      'low',
       'neutral',
       'neutral',
-      'greed',
-      'greed',
-      'extremeGreed',
-      'extremeGreed',
+      'high',
+      'high',
+      'veryHigh',
+      'veryHigh',
     ]);
   });
 
   it('takes own bounds and has no band for values that are not 0 to 100', () => {
-    expect(sentimentBand(30, [35, 45, 55, 65])).toBe('extremeFear');
+    expect(sentimentBand(30, [35, 45, 55, 65])).toBe('veryLow');
     for (const v of [null, undefined, NaN, Infinity, -1, 101]) expect(sentimentBand(v)).toBeNull();
     // Rounding noise of a computed index is not an error.
-    expect(sentimentBand(100 + 1e-9)).toBe('extremeGreed');
+    expect(sentimentBand(100 + 1e-9)).toBe('veryHigh');
     expect(() => sentimentBand(5, [20, 20, 60, 80])).toThrow(/bounds/);
     expect(() => sentimentBand(5, [0, 20, 60, 80])).toThrow(/bounds/);
     expect(() => sentimentBand(5, [20, 40, 60, NaN])).toThrow(/bounds/);
@@ -146,7 +146,7 @@ const live = (view: SentimentGauge) =>
 describe('sentiment gauge', () => {
   it('draws the value, its band, the scale and every comparison', () => {
     const t = texts(gauge());
-    for (const text of ['72', 'Greed', '0', '20', '80', '100', 'Yesterday', '65', 'Last week'])
+    for (const text of ['72', 'High', '0', '20', '80', '100', 'Yesterday', '65', 'Last week'])
       expect(t).toContain(text);
     for (const text of ['Last month', 'Highest in a year', '93', 'Lowest in a year', '9'])
       expect(t).toContain(text);
@@ -161,21 +161,21 @@ describe('sentiment gauge', () => {
     expect(el.getAttribute('aria-valuemin')).toBe('0');
     expect(el.getAttribute('aria-valuemax')).toBe('100');
     expect(el.getAttribute('aria-valuenow')).toBe('72');
-    expect(el.getAttribute('aria-valuetext')).toBe('72, Greed');
+    expect(el.getAttribute('aria-valuetext')).toBe('72, High');
     expect(el.getAttribute('aria-label')).toBe('Sentiment gauge');
-    expect(view.element().getAttribute('aria-label')).toBe('Sentiment gauge, 72, Greed');
+    expect(view.element().getAttribute('aria-label')).toBe('Sentiment gauge, 72, High');
     view.setData({ value: 12.4 });
     view.render();
     expect(el.getAttribute('aria-valuenow')).toBe('12');
-    expect(el.getAttribute('aria-valuetext')).toBe('12, Extreme fear');
+    expect(el.getAttribute('aria-valuetext')).toBe('12, Very low');
   });
 
   it('names the band of the number it shows, not of the hidden decimals', () => {
     const view = gauge({}, { value: 79.6 });
-    expect(texts(view)).toEqual(expect.arrayContaining(['80', 'Extreme greed']));
+    expect(texts(view)).toEqual(expect.arrayContaining(['80', 'Very high']));
     view.applyOptions({ decimals: 1 });
     redraw(view);
-    expect(texts(view)).toEqual(expect.arrayContaining(['79.6', 'Greed']));
+    expect(texts(view)).toEqual(expect.arrayContaining(['79.6', 'High']));
   });
 
   it('shows no data for missing and out-of-range values', () => {
@@ -208,11 +208,9 @@ describe('sentiment gauge', () => {
   it('moves with the keyboard, announces readings and keeps focus when new data arrives', () => {
     const view = gauge();
     press(view, 'Home');
-    expect(live(view)).toBe('Now, 72, Greed, Dec 5, 2026');
+    expect(live(view)).toBe('Now, 72, High, Dec 5, 2026');
     press(view, 'End');
-    expect(live(view)).toBe(
-      'Lowest in a year, 9, Extreme fear, May 19, 2026, Change since then +63',
-    );
+    expect(live(view)).toBe('Lowest in a year, 9, Very low, May 19, 2026, Change since then +63');
     view.setData({ ...data, value: 74, comparisons: data.comparisons!.map((c) => ({ ...c })) });
     view.render();
     expect(view.focusedItem()?.key).toBe('yearLow');
@@ -223,8 +221,8 @@ describe('sentiment gauge', () => {
       [...tr.children].map((c) => c.textContent),
     );
     expect(rows).toHaveLength(6);
-    expect(rows[0]).toEqual(['Now', '72', 'Greed', 'Dec 5, 2026', '']);
-    expect(rows[1]).toEqual(['Yesterday', '65', 'Greed', 'Dec 4, 2026', '+7']);
+    expect(rows[0]).toEqual(['Now', '72', 'High', 'Dec 5, 2026', '']);
+    expect(rows[1]).toEqual(['Yesterday', '65', 'High', 'Dec 4, 2026', '+7']);
   });
 
   it('moves the needle to a new value, and finishes on render()', () => {
@@ -274,13 +272,13 @@ describe('sentiment gauge', () => {
   it('speaks Persian and Arabic with their digits; the scale still rises to the right', () => {
     const fa = gauge({ locale: 'fa', nativeDigits: true });
     expect(fa.element().dir).toBe('rtl');
-    expect(texts(fa)).toEqual(expect.arrayContaining(['۷۲', 'طمع', 'دیروز', '۶۵']));
-    expect(meter(fa).getAttribute('aria-valuetext')).toBe('۷۲، طمع');
+    expect(texts(fa)).toEqual(expect.arrayContaining(['۷۲', 'بالا', 'دیروز', '۶۵']));
+    expect(meter(fa).getAttribute('aria-valuetext')).toBe('۷۲، بالا');
     expect(meter(fa).getAttribute('aria-valuenow')).toBe('72');
     const tick = (text: string) => drawn(fa).find((t) => t.text === text)!.x;
     expect(tick('۰')).toBeLessThan(tick('۱۰۰'));
     const ar = gauge({ locale: 'ar', nativeDigits: true });
-    expect(texts(ar)).toEqual(expect.arrayContaining(['٧٢', 'طمع', 'أمس']));
+    expect(texts(ar)).toEqual(expect.arrayContaining(['٧٢', 'مرتفع', 'أمس']));
   });
 
   it('writes dates in the digits of the language, UTC by default', () => {
@@ -306,7 +304,7 @@ describe('sentiment gauge', () => {
     const view = gauge({ i18n });
     i18n.setLocale('fa');
     redraw(view);
-    expect(texts(view)).toContain('طمع');
+    expect(texts(view)).toContain('بالا');
     expect(meter(view).getAttribute('aria-label')).toBe('نشانگر احساسات بازار');
   });
 
@@ -337,7 +335,7 @@ describe('sentiment gauge', () => {
     );
     view.applyOptions({ decimals: 0 });
     redraw(view);
-    expect(texts(view)).toContain('Greed');
+    expect(texts(view)).toContain('High');
   });
 
   it('draws the neutral band in a grey that shows on the dark and the light background', () => {

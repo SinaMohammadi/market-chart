@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  altcoinSeasonIndex,
-  altcoinSeasonReturns,
-  createAltcoinSeasonBars,
-  createAltcoinSeasonHistory,
-  createAltcoinSeasonScale,
+  outperformanceIndex,
+  outperformanceReturns,
+  createOutperformanceBars,
+  createOutperformanceHistory,
+  createOutperformanceScale,
   sentimentComparisons,
 } from '@market-chart/overview';
-import type { SeasonAsset } from '@market-chart/overview';
+import type { OutperformanceAsset } from '@market-chart/overview';
 import { DAY, generateBars } from '@market-chart/testing';
 
 // SIMULATED coins: independent seeded random walks, not real assets. Each is listed 10 days after the one before.
-const coin = (symbol: string, seed: number, age = 800): SeasonAsset => ({
+const coin = (symbol: string, seed: number, age = 800): OutperformanceAsset => ({
   symbol,
   data: generateBars({
     count: age,
@@ -30,8 +30,8 @@ const CUSTOM_BANDS = [
   { key: 'most', label: 'Most', color: '#7c3aed' },
 ];
 
-/** The altcoin season views on plain elements, wide and narrow, in three languages. */
-export function AltcoinSeasonExample() {
+/** The outperformance views on plain elements, wide and narrow, in three languages. */
+export function OutperformanceExample() {
   const [topN, setTopN] = useState(50);
   const [windowDays, setWindowDays] = useState(90);
   const [locale, setLocale] = useState<'en' | 'fa' | 'ar'>('en');
@@ -43,8 +43,8 @@ export function AltcoinSeasonExample() {
     const started = performance.now();
     const options = { topN, windowDays };
     return {
-      index: altcoinSeasonIndex(COINS, BENCHMARK, options),
-      latest: altcoinSeasonReturns(COINS, BENCHMARK, options),
+      index: outperformanceIndex(COINS, BENCHMARK, options),
+      latest: outperformanceReturns(COINS, BENCHMARK, options),
       took: performance.now() - started,
     };
   }, [topN, windowDays]);
@@ -54,14 +54,14 @@ export function AltcoinSeasonExample() {
     const bands = custom ? CUSTOM_BANDS : undefined;
     const [wide, narrow, bars, smallBars, history] = hosts.current as HTMLDivElement[];
     const scales = [wide!, narrow!].map((el) =>
-      createAltcoinSeasonScale(el, {
+      createOutperformanceScale(el, {
         ...common,
         bands,
         ...(custom ? { ring: 'gradient', pointer: 'needle', caption: 'SYN' } : {}),
       }),
     );
     const charts = [bars!, smallBars!].map((el) =>
-      createAltcoinSeasonBars(el, {
+      createOutperformanceBars(el, {
         ...common,
         ...(custom
           ? {
@@ -74,7 +74,7 @@ export function AltcoinSeasonExample() {
           : {}),
       }),
     );
-    const line = createAltcoinSeasonHistory(history!, { ...common, bands });
+    const line = createOutperformanceHistory(history!, { ...common, bands });
     for (const s of scales)
       s.setData({
         value: latest?.value ?? null,
@@ -133,19 +133,19 @@ export function AltcoinSeasonExample() {
             onChange={(e) => setWindowDays(Number(e.target.value))}
           />
         </label>
-        <span data-testid="season-log">{log || 'Click a bar.'}</span>
+        <span data-testid="outperformance-log">{log || 'Click a bar.'}</span>
       </div>
-      <p data-testid="season-latest">
+      <p data-testid="outperformance-latest">
         {latest
-          ? `${latest.value.toFixed(1)} (${latest.season}): ${latest.beating} of ${latest.compared} beat ${latest.benchmarkChange.toFixed(1)}%. ${index.length} days, computed in ${took.toFixed(0)} ms.`
+          ? `${latest.value.toFixed(1)} (${latest.zone}): ${latest.beating} of ${latest.compared} beat ${latest.benchmarkChange.toFixed(1)}%. ${index.length} days, computed in ${took.toFixed(0)} ms.`
           : 'No value'}
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
-        {box(0, 'season-scale', 640, 180)}
-        {box(1, 'season-scale-small', 280, 240)}
-        {box(2, 'season-bars', 640, 280)}
-        {box(3, 'season-bars-small', 360, 240)}
-        {box(4, 'season-history', 640, 280)}
+        {box(0, 'outperformance-scale', 640, 180)}
+        {box(1, 'outperformance-scale-small', 280, 240)}
+        {box(2, 'outperformance-bars', 640, 280)}
+        {box(3, 'outperformance-bars-small', 360, 240)}
+        {box(4, 'outperformance-history', 640, 280)}
       </div>
     </div>
   );

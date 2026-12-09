@@ -5,7 +5,7 @@ import { cleanSentiment } from './sentiment.js';
 import { DAY_MS } from './ticks.js';
 
 /** An asset and its prices, supplied by the application. */
-export interface SeasonAsset {
+export interface OutperformanceAsset {
   /** Unique symbol. */
   readonly symbol: string;
   /** Prices (points, or bars by their close) in any order, all assets in the same currency. */
@@ -18,15 +18,15 @@ export interface SeasonAsset {
 }
 
 /** What a value of the index is called: below, between or above the two bounds. */
-export type AltcoinSeason = 'bitcoin' | 'neutral' | 'altcoin';
+export type OutperformanceZone = 'benchmark' | 'mixed' | 'others';
 
-/** The highest value of bitcoin season and the lowest of altcoin season. */
-export type AltcoinSeasonBounds = readonly [bitcoin: number, altcoin: number];
+/** The highest value where the benchmark leads and the lowest where the other assets lead. */
+export type OutperformanceBounds = readonly [benchmark: number, others: number];
 
-/** 25 or less is bitcoin season, 75 or more altcoin season. */
-export const DEFAULT_ALTCOIN_SEASON_BOUNDS: AltcoinSeasonBounds = [25, 75];
+/** At 25 or less the benchmark leads, at 75 or more the other assets lead. */
+export const DEFAULT_OUTPERFORMANCE_BOUNDS: OutperformanceBounds = [25, 75];
 
-export interface AltcoinSeasonOptions {
+export interface OutperformanceOptions {
   /** Symbols to leave out, e.g. stablecoins and wrapped tokens (upper and lower case are the same). */
   readonly exclude?: readonly string[];
   /** How many of the largest remaining assets to look at (1 to 1,000, default 100). */
@@ -38,17 +38,17 @@ export interface AltcoinSeasonOptions {
    * the assets if there are fewer).
    */
   readonly minAssets?: number;
-  /** Where the seasons start (default 25 and 75). */
-  readonly bounds?: AltcoinSeasonBounds;
+  /** Where the zones start (default 25 and 75). */
+  readonly bounds?: OutperformanceBounds;
 }
 
-/** One day of an altcoin season index. */
-export interface AltcoinSeasonPoint {
+/** One day of an outperformance index. */
+export interface OutperformancePoint {
   /** Start of the UTC day, in milliseconds. */
   readonly time: number;
   /** Percentage of the compared assets that did better than the benchmark (0 to 100). */
   readonly value: number;
-  readonly season: AltcoinSeason;
+  readonly zone: OutperformanceZone;
   /** Assets that did better than the benchmark. */
   readonly beating: number;
   /** Assets of the top N with a price on the day and one at the start of its window. */
@@ -58,7 +58,7 @@ export interface AltcoinSeasonPoint {
 }
 
 /** Change of one asset over the window. */
-export interface AltcoinSeasonReturn {
+export interface OutperformanceReturn {
   readonly symbol: string;
   /** Percent. */
   readonly change: number;
@@ -67,9 +67,9 @@ export interface AltcoinSeasonReturn {
 }
 
 /** The newest value of the index with the changes behind it. */
-export interface AltcoinSeasonReturns extends AltcoinSeasonPoint {
+export interface OutperformanceReturns extends OutperformancePoint {
   /** The compared assets, best first. */
-  readonly assets: readonly AltcoinSeasonReturn[];
+  readonly assets: readonly OutperformanceReturn[];
 }
 
 const MAX_ASSETS = 1000;
@@ -78,35 +78,35 @@ const MAX_WINDOW = 3650;
 const NOISE = 1e-9;
 
 /** Throws unless the bounds are two ascending numbers from 0 to 100. */
-export function checkSeasonBounds(bounds: AltcoinSeasonBounds): void {
-  const [bitcoin, altcoin] = bounds;
-  if (!(bitcoin >= 0 && altcoin > bitcoin && altcoin <= 100))
+export function checkOutperformanceBounds(bounds: OutperformanceBounds): void {
+  const [low, high] = bounds;
+  if (!(low >= 0 && high > low && high <= 100))
     throw new OverviewError('bounds must be two ascending numbers from 0 to 100');
 }
 
-/** Season of an index value; null for values that are missing or outside 0 to 100. */
-export function altcoinSeason(
+/** Zone of an index value; null for values that are missing or outside 0 to 100. */
+export function outperformanceZone(
   value: number | null | undefined,
-  bounds: AltcoinSeasonBounds = DEFAULT_ALTCOIN_SEASON_BOUNDS,
-): AltcoinSeason | null {
-  checkSeasonBounds(bounds);
+  bounds: OutperformanceBounds = DEFAULT_OUTPERFORMANCE_BOUNDS,
+): OutperformanceZone | null {
+  checkOutperformanceBounds(bounds);
   const clean = cleanSentiment(value);
   if (clean === null) return null;
-  return clean >= bounds[1] ? 'altcoin' : clean <= bounds[0] ? 'bitcoin' : 'neutral';
+  return clean >= bounds[1] ? 'others' : clean <= bounds[0] ? 'benchmark' : 'mixed';
 }
 
 /** Checks the input; returns the benchmark's days and what each day's value is made of. */
 function comparer(
-  assets: readonly SeasonAsset[],
-  benchmark: SeasonAsset,
-  options: AltcoinSeasonOptions,
-): { readonly days: readonly number[]; on(day: number): AltcoinSeasonReturns | null } {
+  assets: readonly OutperformanceAsset[],
+  benchmark: OutperformanceAsset,
+  options: OutperformanceOptions,
+): { readonly days: readonly number[]; on(day: number): OutperformanceReturns | null } {
   const topN = wholeNumber('topN', options.topN ?? 100, MAX_ASSETS);
   const window = wholeNumber('windowDays', options.windowDays ?? 90, MAX_WINDOW);
-  const bounds = options.bounds ?? DEFAULT_ALTCOIN_SEASON_BOUNDS;
-  checkSeasonBounds(bounds);
+  const bounds = options.bounds ?? DEFAULT_OUTPERFORMANCE_BOUNDS;
+  checkOutperformanceBounds(bounds);
   if (assets.length > MAX_ASSETS)
-    throw new OverviewError(`an altcoin season index takes at most ${MAX_ASSETS} assets`);
+    throw new OverviewError(`an outperformance index takes at most ${MAX_ASSETS} assets`);
   if (new Set(assets.map((a) => a.symbol)).size !== assets.length)
     throw new OverviewError('every asset needs its own symbol');
   const left = new Set([benchmark.symbol, ...(options.exclude ?? [])].map((s) => s.toUpperCase()));
@@ -151,7 +151,7 @@ function comparer(
         // Nearly sorted from the day before, which sorts quickly.
         rank();
       }
-      const changes: AltcoinSeasonReturn[] = [];
+      const changes: OutperformanceReturn[] = [];
       let taken = 0;
       for (const a of ranked) {
         if (taken === topN) break;
@@ -168,7 +168,7 @@ function comparer(
       return {
         time: day * DAY_MS,
         value,
-        season: altcoinSeason(value, bounds)!,
+        zone: outperformanceZone(value, bounds)!,
         beating,
         compared: changes.length,
         benchmarkChange: (baseRatio - 1) * 100,
@@ -179,20 +179,20 @@ function comparer(
 }
 
 /**
- * A daily 0 to 100 index of how many large assets do better than a benchmark (e.g. bitcoin).
+ * A daily 0 to 100 index of how many large assets do better than a benchmark (e.g. the largest asset).
  *
  * For each UTC day with a benchmark price, the `topN` largest assets that have a price (the benchmark and the
  * excluded symbols left out) are compared with the benchmark by their price change over `windowDays`. The value
  * is the percentage of them that gained more, or lost less. Assets younger than the window are not compared.
  * Days with too few assets to compare get no point.
  */
-export function altcoinSeasonIndex(
-  assets: readonly SeasonAsset[],
-  benchmark: SeasonAsset,
-  options: AltcoinSeasonOptions = {},
-): AltcoinSeasonPoint[] {
+export function outperformanceIndex(
+  assets: readonly OutperformanceAsset[],
+  benchmark: OutperformanceAsset,
+  options: OutperformanceOptions = {},
+): OutperformancePoint[] {
   const { days, on } = comparer(assets, benchmark, options);
-  const result: AltcoinSeasonPoint[] = [];
+  const result: OutperformancePoint[] = [];
   for (const day of days.slice(-MAX_DAYS)) {
     const found = on(day);
     if (!found) continue;
@@ -202,12 +202,12 @@ export function altcoinSeasonIndex(
   return result;
 }
 
-/** The newest point of `altcoinSeasonIndex` with the change of each compared asset; null without a point. */
-export function altcoinSeasonReturns(
-  assets: readonly SeasonAsset[],
-  benchmark: SeasonAsset,
-  options: AltcoinSeasonOptions = {},
-): AltcoinSeasonReturns | null {
+/** The newest point of `outperformanceIndex` with the change of each compared asset; null without a point. */
+export function outperformanceReturns(
+  assets: readonly OutperformanceAsset[],
+  benchmark: OutperformanceAsset,
+  options: OutperformanceOptions = {},
+): OutperformanceReturns | null {
   const { days, on } = comparer(assets, benchmark, options);
   for (let i = days.length - 1; i >= 0; i--) {
     const found = on(days[i]!);

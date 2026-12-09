@@ -16,7 +16,7 @@ import { DrawingsExample } from './examples/Drawings';
 import { LayoutsExample } from './examples/Layouts';
 import { OrderFlowExample } from './examples/OrderFlow';
 import { OverviewExample } from './examples/Overview';
-import { AltcoinSeasonExample } from './examples/AltcoinSeason';
+import { OutperformanceExample } from './examples/Outperformance';
 import { DominanceExample } from './examples/Dominance';
 import { TotalMarketExample } from './examples/TotalMarket';
 import { MarketRsiExample } from './examples/MarketRsi';
@@ -153,11 +153,11 @@ const examples: Example[] = [
     component: SentimentExample,
   },
   {
-    id: 'altcoin-season',
-    title: 'Altcoin season',
+    id: 'outperformance',
+    title: 'Outperformance index',
     description:
-      'SIMULATED coins: the share of the top N that did better than the benchmark over a window, from altcoinSeasonIndex in @market-chart/overview, on a scale, as bars against the benchmark and over time, wide and narrow, in English, Persian or Arabic.',
-    component: AltcoinSeasonExample,
+      'SIMULATED coins: the share of the top N that did better than the benchmark over a window, from outperformanceIndex in @market-chart/overview, on a scale, as bars against the benchmark and over time, wide and narrow, in English, Persian or Arabic.',
+    component: OutperformanceExample,
   },
   {
     id: 'dominance',

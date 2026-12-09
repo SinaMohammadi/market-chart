@@ -48,7 +48,7 @@ export interface OverviewViewOptions {
   readonly direction?: 'ltr' | 'rtl';
   /** Draw numbers in the language's digits (default: `i18n.numerals === 'native'`, otherwise Latin). */
   readonly nativeDigits?: boolean;
-  /** Your own texts by key, e.g. `{ 'overview.sentiment.greed': 'Hot' }`; the others stay as they are. */
+  /** Your own texts by key, e.g. `{ 'overview.sentiment.high': 'Hot' }`; the others stay as they are. */
   readonly messages?: OverviewTexts;
   readonly fontFamily?: string;
   /** Base font size in CSS px (default 12). */

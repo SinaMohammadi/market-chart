@@ -10,8 +10,8 @@ Views of many symbols at once, of the whole market, and small views for tables:
 - **Sentiment gauge**: a 0 to 100 market sentiment value on a half circle, with earlier values to compare with.
 - **Sentiment index**: one 0 to 100 value a day from market measures you supply (a pure function).
 - **Sentiment history**: the value over time on its shaded bands, with an optional price on a second scale.
-- **Altcoin season index**: how many large assets did better than a benchmark, 0 to 100 a day (a pure function).
-- **Altcoin season views**: the index on a horizontal scale, each asset's change against the benchmark as sorted
+- **Outperformance index**: how many large assets did better than a benchmark, 0 to 100 a day (a pure function).
+- **Outperformance views**: the index on a horizontal scale, each asset's change against the benchmark as sorted
   bars, and the index over time.
 - **Market dominance**: the shares of the largest assets and the others in the total market cap, over time and as a
   donut.
@@ -183,17 +183,17 @@ import { createSentimentGauge, sentimentComparisons } from '@market-chart/overvi
 
 const gauge = createSentimentGauge(element, { theme: 'dark' });
 gauge.setData({
-  value: 72, // 0 (extreme fear) to 100 (extreme greed)
+  value: 72, // 0 (very low) to 100 (very high)
   time: Date.UTC(2026, 11, 5),
   comparisons: sentimentComparisons(history), // your own { time, value } points
 });
 gauge.on('select', ({ item }) => console.log(item.key, item.value, item.band));
 ```
 
-- **Bands.** Extreme fear, fear, neutral, greed and extreme greed, each a fifth of the scale by default;
+- **Bands.** Very low, low, neutral, high and very high, each a fifth of the scale by default;
   `bounds` sets where the second to fifth start. A value on a bound belongs to the band above it.
   `sentimentBand(value, bounds)` gives the band on its own. Values are shown with `decimals` (0 to 8, default 0)
-  and the band named is that of the number shown: 79.6 reads "80, Extreme greed". `colors` replaces the five
+  and the band named is that of the number shown: 79.6 reads "80, Very high". `colors` replaces the five
   colours, which otherwise run from the theme's down colour over grey to its up colour.
 - **No data.** A value that is missing or not from 0 to 100 shows "No data" instead of a made-up reading.
 - **Comparisons.** `sentimentComparisons(history)` takes the newest point of a history and finds the values 1, 7
@@ -207,7 +207,7 @@ gauge.on('select', ({ item }) => console.log(item.key, item.value, item.band));
 - **Needle.** It moves to a new value in 0.7 s (not with reduced motion; `animate: false` turns it off).
   `needle()` is the value it points at; `render()` finishes the movement.
 - **Accessibility.** Besides the view's label, live region and table, the value is a `role="meter"` element with
-  `aria-valuenow` and `aria-valuetext` ("72, Greed").
+  `aria-valuenow` and `aria-valuetext` ("72, High").
 - **Right to left.** The comparisons swap sides; the scale does not (0 stays on the left, like the charts).
 - Dates use UTC unless you set `timeZone`; `calendar` and `formatTime` work as for sparklines.
 
@@ -219,7 +219,7 @@ Without options the gauge looks as described above. Everything can be changed, a
 ```ts
 // Other words and colours for the same five bands.
 gauge.applyOptions({
-  messages: { 'overview.sentiment.greed': 'Hot', 'overview.sentiment.extremeGreed': 'On fire' },
+  messages: { 'overview.sentiment.high': 'Hot', 'overview.sentiment.veryHigh': 'On fire' },
   colors: ['#2563eb', '#60a5fa', '#9ca3af', '#fb923c', '#dc2626'],
 });
 
@@ -276,7 +276,7 @@ import { sentimentComparisons, sentimentIndex } from '@market-chart/overview';
 // Your own measures: { time, value } readings in any unit.
 const index = sentimentIndex(
   [
-    { key: 'volatility', data: volatility, weight: 2, invert: true }, // high means fear
+    { key: 'volatility', data: volatility, weight: 2, invert: true }, // a high reading lowers the index
     { key: 'momentum', data: momentum, weight: 3 },
     { key: 'volume', data: volume },
   ],
@@ -354,10 +354,10 @@ view.on('period', ({ period }) => console.log(period)); // 30, 365 or 'all'
 > display and redistribution limits. See the project's
 > [legal notes](https://github.com/SinaMohammadi/market-chart/blob/main/docs/LEGAL.md).
 
-## Altcoin season index
+## Outperformance index
 
 ```ts
-import { altcoinSeasonIndex, altcoinSeasonReturns } from '@market-chart/overview';
+import { outperformanceIndex, outperformanceReturns } from '@market-chart/overview';
 
 // Your own data: prices as { time, value } points or OHLC bars, all in the same currency.
 const assets = [
@@ -365,10 +365,10 @@ const assets = [
   // …
 ];
 const options = { exclude: ['SYN:USD', 'SYN:WRAPPED'] }; // stablecoins, wrapped tokens
-const index = altcoinSeasonIndex(assets, { symbol: 'SYN:BASE', data: benchmark }, options);
-index.at(-1); // { time, value, season, beating, compared, benchmarkChange }
+const index = outperformanceIndex(assets, { symbol: 'SYN:BASE', data: benchmark }, options);
+index.at(-1); // { time, value, zone, beating, compared, benchmarkChange }
 
-const latest = altcoinSeasonReturns(assets, { symbol: 'SYN:BASE', data: benchmark }, options);
+const latest = outperformanceReturns(assets, { symbol: 'SYN:BASE', data: benchmark }, options);
 latest?.assets; // [{ symbol, change, beats }, …], best first
 ```
 
@@ -382,8 +382,8 @@ The method, for each UTC day on which the benchmark has a price:
    benchmark's. Gaining more or losing less beats it; the same change does not. Assets younger than the window
    are not compared, and no smaller asset takes their place.
 3. **Share.** The value is the percentage of the compared assets that beat the benchmark: 75 or more is
-   `'altcoin'` season, 25 or less `'bitcoin'` season, anything between `'neutral'`. `bounds` sets other limits and
-   `altcoinSeason(value, bounds)` names any value.
+   `'others'` (the other assets lead), 25 or less `'benchmark'` (the benchmark leads), anything between `'mixed'`. `bounds` sets other limits and
+   `outperformanceZone(value, bounds)` names any value.
 
 - The last price of each UTC day counts. On a day without one, the last price is used for up to four more days;
   then the asset drops out.
@@ -398,35 +398,35 @@ The method, for each UTC day on which the benchmark has a price:
 
 > **Not financial advice.** The index counts price changes in the data your application gives it: it can be
 > wrong if they are wrong, delayed or incomplete. It describes the past window and does not predict prices;
-> "altcoin season" and "bitcoin season" are names for parts of the scale.
+> "benchmark leads", "mixed" and "others lead" are names for parts of the scale.
 >
 > **Market data.** If the prices and market caps are real, your data provider's licence and terms apply to your
 > application, also to values computed from the data: attribution, display and redistribution limits. This
 > package ships no market data and fetches none. See the project's
 > [legal notes](https://github.com/SinaMohammadi/market-chart/blob/main/docs/LEGAL.md).
 
-## Altcoin season views
+## Outperformance views
 
 ```ts
 import {
-  createAltcoinSeasonBars,
-  createAltcoinSeasonHistory,
-  createAltcoinSeasonScale,
+  createOutperformanceBars,
+  createOutperformanceHistory,
+  createOutperformanceScale,
   sentimentComparisons,
 } from '@market-chart/overview';
 
 // `index` and `latest` from the section above.
-const scale = createAltcoinSeasonScale(scaleElement);
+const scale = createOutperformanceScale(scaleElement);
 scale.setData({ value: 62, comparisons: sentimentComparisons(index) });
 
-const bars = createAltcoinSeasonBars(barsElement, { benchmarkLabel: 'SYN:BASE' });
+const bars = createOutperformanceBars(barsElement, { benchmarkLabel: 'SYN:BASE' });
 if (latest) bars.setData(latest);
 
-const history = createAltcoinSeasonHistory(historyElement);
+const history = createOutperformanceHistory(historyElement);
 history.setData({ points: index, price: benchmark }); // the price is optional
 ```
 
-- **Scale.** A horizontal bar from bitcoin season to altcoin season with a marker, the value, its season and
+- **Scale.** A horizontal bar from the benchmark's zone to the others' zone with a marker, the value, its zone and
   earlier values to compare with. It is the [sentiment gauge](#sentiment-gauge) as a line: the same data,
   accessibility (`role="meter"`) and options, except `bounds`, `colors` and `range`. `shape: 'arc'` makes it a half
   circle.
@@ -438,19 +438,19 @@ history.setData({ points: index, price: benchmark }); // the price is optional
 | `order`                                   | `best` first, `worst` first, or as `given`                                                                    |
 | `baseline`                                | Bars start at `zero`, or at the `benchmark` line to show the difference                                       |
 | `maxChange`                               | Cuts longer bars at this percentage and marks them with a gap; one extreme change otherwise flattens the rest |
-| `beatColor`, `lagColor`, `benchmarkColor` | Colours                                                                                                       |
+| `beatColor`, `lagColor`, `benchmarkColor` | Colours: `#rgb`, `#rrggbb` or `rgb()`                                                                         |
 | `benchmarkLabel`                          | Name of the benchmark                                                                                         |
 | `labels`, `legend`, `gap`, `decimals`     | Symbols under the bars (only when they fit), the counts, space between bars, decimals of the changes          |
 
-- **History.** The [sentiment history](#sentiment-history) with the three seasons as bands: the same data,
+- **History.** The [sentiment history](#sentiment-history) with the three zones as bands: the same data,
   period buttons and options, except `bounds`, `colors` and `range`.
-- **Seasons.** `seasonBounds` (default 25 and 75) and `seasonColors` change the bands of the scale and the history,
+- **Zones.** `outperformanceBounds` (default 25 and 75) and `outperformanceColors` change the bands of the scale and the history,
   `bands` replaces them, and `messages` changes any text. Use the same limits as `bounds` of the index. The views name
-  the season of the number they show: 74.6 without decimals reads "75, Altcoin season".
+  the zone of the number they show: 74.6 without decimals reads "75, Others lead".
 - **Right to left.** The scale and time stay left to right; the bars start at the right.
 - At most 1,000 bars are drawn; changes that are not numbers are skipped.
 
-> **Not financial advice** and **market data**: the notes of the [altcoin season index](#altcoin-season-index)
+> **Not financial advice** and **market data**: the notes of the [outperformance index](#outperformance-index)
 > apply to these views as well. They draw the numbers your application gives them.
 
 ## Market dominance
@@ -751,9 +751,9 @@ import {
   DepthChartView,
   HeatMapGridView,
   MarketMapView,
-  AltcoinSeasonBarsView,
-  AltcoinSeasonHistoryView,
-  AltcoinSeasonScaleView,
+  OutperformanceBarsView,
+  OutperformanceHistoryView,
+  OutperformanceScaleView,
   DominanceDonutView,
   DominanceHistoryView,
   MarketIndexView,
@@ -770,9 +770,9 @@ import {
 <CorrelationMatrixView series={inputs} correlation={{ returns: 'log' }} />
 <DepthChartView book={book} range={0.02} />
 <SentimentGaugeView data={{ value: 72, comparisons }} onSelect={(reading) => …} />
-<AltcoinSeasonScaleView data={{ value: 62, comparisons }} />
-<AltcoinSeasonBarsView data={latest} maxChange={300} onSelect={(bar) => …} />
-<AltcoinSeasonHistoryView points={seasonIndex} />
+<OutperformanceScaleView data={{ value: 62, comparisons }} />
+<OutperformanceBarsView data={latest} maxChange={300} onSelect={(bar) => …} />
+<OutperformanceHistoryView points={index} />
 <DominanceHistoryView data={dominance} type="lines" onSelect={(day) => …} />
 <DominanceDonutView data={today} hole={0.7} />
 <TotalMarketView data={{ points: total }} scale="log" />
@@ -848,10 +848,10 @@ levels per side).
 | `sentimentBand`, `SENTIMENT_BANDS`, `DEFAULT_SENTIMENT_BOUNDS`                  | Bands of a 0 to 100 sentiment value                |
 | `sentimentIndex`                                                                | Composite 0 to 100 index from your own measures    |
 | `sentimentComparisons`                                                          | Earlier values and the year's range from a history |
-| `createAltcoinSeasonScale`, `AltcoinSeasonScale`                                | Altcoin season scale view                          |
-| `createAltcoinSeasonBars`, `AltcoinSeasonBars`                                  | Changes against a benchmark                        |
-| `createAltcoinSeasonHistory`, `AltcoinSeasonHistory`                            | Altcoin season history view                        |
-| `altcoinSeasonBands`, `DEFAULT_ALTCOIN_SEASON_COLORS`                           | The three seasons as bands                         |
+| `createOutperformanceScale`, `OutperformanceScale`                              | Outperformance scale view                          |
+| `createOutperformanceBars`, `OutperformanceBars`                                | Changes against a benchmark                        |
+| `createOutperformanceHistory`, `OutperformanceHistory`                          | Outperformance history view                        |
+| `outperformanceBands`, `DEFAULT_OUTPERFORMANCE_COLORS`                          | The three zones as bands                           |
 | `createDominanceHistory`, `DominanceHistory`                                    | Shares of the market over time                     |
 | `createDominanceDonut`, `DominanceDonut`                                        | Shares of the market on one day                    |
 | `marketDominance`, `dominanceSnapshot`                                          | Shares of the largest assets and the others        |
@@ -862,8 +862,8 @@ levels per side).
 | `createMarketRsiGauge`, `MarketRsiGauge`                                        | Gauge of the average RSI                           |
 | `marketRsi`, `rsiZone`, `DEFAULT_RSI_BOUNDS`                                    | RSI of each asset and their average                |
 | `marketRsiBands`, `DEFAULT_RSI_COLORS`                                          | The three RSI zones as bands                       |
-| `altcoinSeasonIndex`, `altcoinSeasonReturns`                                    | Share of large assets that beat a benchmark        |
-| `altcoinSeason`, `DEFAULT_ALTCOIN_SEASON_BOUNDS`                                | Season of an index value                           |
+| `outperformanceIndex`, `outperformanceReturns`                                  | Share of large assets that beat a benchmark        |
+| `outperformanceZone`, `DEFAULT_OUTPERFORMANCE_BOUNDS`                           | Zone of an index value                             |
 | `createSparkline`, `Sparkline`, `drawSparkline`                                 | Sparklines                                         |
 | `squarify`, `gridLayout`, `insetRect`, `mirrorRect`                             | Layouts                                            |
 | `correlationMatrix`, `pearson`, `returnsOf`, `clusterOrder`                     | Correlation                                        |

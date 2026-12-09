@@ -22,7 +22,7 @@ export const PACKAGES = [
   ['charts', 'Heikin-Ashi, Renko, Kagi, P&F, footprint, heatmap, profiles, compare symbols'],
   [
     'overview',
-    'Market map, heat map grid, correlation matrix, depth chart, sentiment, altcoin season, market dominance, total market and market-wide RSI views, sparklines',
+    'Market map, heat map grid, correlation matrix, depth chart, sentiment, outperformance index, market dominance, total market and market-wide RSI views, sparklines',
   ],
   ['datafeed', 'Datafeed contract, adapters, realtime and history paging'],
   ['persistence', 'Storage adapters, schemas, autosave, workspaces'],

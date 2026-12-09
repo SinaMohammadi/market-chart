@@ -33,7 +33,7 @@ function dominance() {
 }
 
 export const COMPONENTS: readonly SentimentComponent[] = [
-  // Average daily move: large moves count as fear.
+  // Average daily move: large moves lower the reading.
   {
     key: 'volatility',
     data: rolling(30, (bars) => mean(bars.map((b) => Math.abs(Math.log(b.close / b.open))))),
@@ -57,6 +57,6 @@ export const COMPONENTS: readonly SentimentComponent[] = [
     ),
     weight: 2,
   },
-  // A rising share of the largest asset counts as fear.
+  // A rising share of the largest asset lowers the reading.
   { key: 'dominance', data: dominance(), invert: true },
 ];

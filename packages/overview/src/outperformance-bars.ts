@@ -1,5 +1,5 @@
-import { safeText } from '@market-chart/core';
-import { DEFAULT_ALTCOIN_SEASON_COLORS } from './altcoin-season-views.js';
+import { parseColor, safeText } from '@market-chart/core';
+import { DEFAULT_OUTPERFORMANCE_COLORS } from './outperformance-views.js';
 import { OverviewError } from './errors.js';
 import type { LayoutRect } from './layout.js';
 import { MINUS } from './locale.js';
@@ -13,8 +13,8 @@ import type {
   ViewTarget,
 } from './view.js';
 
-export interface AltcoinSeasonBarsData {
-  /** Changes in percent, e.g. from `altcoinSeasonReturns`. At most 1,000 are drawn. */
+export interface OutperformanceBarsData {
+  /** Changes in percent, e.g. from `outperformanceReturns`. At most 1,000 are drawn. */
   readonly assets: readonly {
     readonly symbol: string;
     /** Shown in the card. */
@@ -28,7 +28,7 @@ export interface AltcoinSeasonBarsData {
 }
 
 /** A bar as hovered, focused or selected. */
-export interface AltcoinSeasonBar {
+export interface OutperformanceBar {
   readonly symbol: string;
   readonly name: string;
   /** Percent. */
@@ -38,16 +38,16 @@ export interface AltcoinSeasonBar {
   readonly rank: number;
 }
 
-export interface AltcoinSeasonBarsOptions extends OverviewViewOptions {
+export interface OutperformanceBarsOptions extends OverviewViewOptions {
   /** Best first (default), worst first, or in the order given. */
   readonly order?: 'best' | 'worst' | 'given';
   /** Draw the bars from zero (default) or from the benchmark line, so they show the difference. */
   readonly baseline?: 'zero' | 'benchmark';
   /** Percent at which longer bars are cut (marked with a gap), so one extreme change does not flatten the rest. */
   readonly maxChange?: number;
-  /** Colour of the assets that beat the benchmark. */
+  /** Colour of the assets that beat the benchmark: `#rgb`, `#rrggbb` or `rgb()`. */
   readonly beatColor?: string;
-  /** Colour of the other assets. */
+  /** Colour of the other assets, written the same way. */
   readonly lagColor?: string;
   /** Colour of the benchmark line (default: the theme's text colour). */
   readonly benchmarkColor?: string;
@@ -61,54 +61,60 @@ export interface AltcoinSeasonBarsOptions extends OverviewViewOptions {
   readonly gap?: number;
 }
 
-export type AltcoinSeasonBarsEvents = OverviewEvents<AltcoinSeasonBar>;
+export type OutperformanceBarsEvents = OverviewEvents<OutperformanceBar>;
 
 const MAX_BARS = 1000;
 const PAD = 8;
 
-function checkBars(options: AltcoinSeasonBarsOptions): AltcoinSeasonBarsOptions {
+function checkBars(options: OutperformanceBarsOptions): OutperformanceBarsOptions {
   const { maxChange, gap } = options;
   if (maxChange !== undefined && !(maxChange > 0))
     throw new OverviewError('maxChange must be a positive number');
   if (gap !== undefined && !(gap >= 0 && gap <= 0.9))
     throw new OverviewError('gap must be a number from 0 to 0.9');
+  // They also colour the card, where CSS would load a `url()`.
+  for (const key of ['beatColor', 'lagColor'] as const) {
+    const color = options[key];
+    if (color !== undefined && !parseColor(color))
+      throw new OverviewError(`${key} must be a #rgb, #rrggbb or rgb() colour`);
+  }
   return options;
 }
 
 /**
  * Sorted bars of each asset's change with the benchmark's change as a line across them. Use
- * `createAltcoinSeasonBars`.
+ * `createOutperformanceBars`.
  */
-export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeasonBarsEvents> {
-  private barOptions: AltcoinSeasonBarsOptions;
-  private data: AltcoinSeasonBarsData = { assets: [], benchmarkChange: NaN };
-  private bars: readonly AltcoinSeasonBar[] = [];
+export class OutperformanceBars extends CanvasView<OutperformanceBar, OutperformanceBarsEvents> {
+  private barOptions: OutperformanceBarsOptions;
+  private data: OutperformanceBarsData = { assets: [], benchmarkChange: NaN };
+  private bars: readonly OutperformanceBar[] = [];
   private plot: LayoutRect = { x: 0, y: 0, width: 0, height: 0 };
   /** Lowest and highest change on the scale. */
   private domain: readonly [number, number] = [0, 1];
   private labelled = false;
 
-  constructor(container: HTMLElement, options: AltcoinSeasonBarsOptions = {}) {
+  constructor(container: HTMLElement, options: OutperformanceBarsOptions = {}) {
     super(container, checkBars(options));
     this.barOptions = options;
     this.ready();
   }
 
-  override applyOptions(patch: Partial<AltcoinSeasonBarsOptions>): void {
+  override applyOptions(patch: Partial<OutperformanceBarsOptions>): void {
     const options = checkBars({ ...this.barOptions, ...patch });
     super.applyOptions(patch);
     this.barOptions = options;
     if ('order' in patch) this.build();
   }
 
-  setData(data: AltcoinSeasonBarsData): void {
+  setData(data: OutperformanceBarsData): void {
     this.assertAlive();
     this.data = data;
     this.build();
   }
 
   /** Bars with their strips of the plot in CSS px (after layout), in the order drawn. */
-  items(): readonly ViewTarget<AltcoinSeasonBar>[] {
+  items(): readonly ViewTarget<OutperformanceBar>[] {
     this.render();
     return this.targets.slice();
   }
@@ -160,7 +166,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
   }
 
   /** Difference to the benchmark in percentage points, with its sign. */
-  private differenceText(bar: AltcoinSeasonBar): string {
+  private differenceText(bar: OutperformanceBar): string {
     const difference = bar.change - this.data.benchmarkChange;
     const text = Math.abs(difference).toFixed(this.decimals);
     const sign = Number(text) === 0 ? '' : difference > 0 ? '+' : MINUS;
@@ -168,17 +174,19 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
   }
 
   private benchmarkName(): string {
-    return safeText(this.barOptions.benchmarkLabel, 40) || this.t('overview.season.benchmark');
+    return (
+      safeText(this.barOptions.benchmarkLabel, 40) || this.t('overview.outperformance.benchmark')
+    );
   }
 
   private statusText(beats: boolean): string {
-    return this.t(beats ? 'overview.season.beats' : 'overview.season.lags');
+    return this.t(beats ? 'overview.outperformance.beats' : 'overview.outperformance.lags');
   }
 
   private color(beats: boolean): string {
     return beats
-      ? (this.barOptions.beatColor ?? DEFAULT_ALTCOIN_SEASON_COLORS[2])
-      : (this.barOptions.lagColor ?? DEFAULT_ALTCOIN_SEASON_COLORS[0]);
+      ? (this.barOptions.beatColor ?? DEFAULT_OUTPERFORMANCE_COLORS[2])
+      : (this.barOptions.lagColor ?? DEFAULT_OUTPERFORMANCE_COLORS[0]);
   }
 
   private beating(): number {
@@ -188,7 +196,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
   // ───────────────────────────── view hooks ─────────────────────────────
 
   protected kind(): string {
-    return this.t('overview.season.bars');
+    return this.t('overview.outperformance.bars');
   }
 
   protected override summary(): string {
@@ -200,7 +208,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
       : this.t('overview.noData');
   }
 
-  protected override sameItem(a: AltcoinSeasonBar, b: AltcoinSeasonBar): boolean {
+  protected override sameItem(a: OutperformanceBar, b: OutperformanceBar): boolean {
     return a.symbol === b.symbol;
   }
 
@@ -292,7 +300,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
 
   private paintBar(
     ctx: CanvasRenderingContext2D,
-    { item, rect }: ViewTarget<AltcoinSeasonBar>,
+    { item, rect }: ViewTarget<OutperformanceBar>,
   ): void {
     const { gap = 0.25 } = this.barOptions;
     const from = this.baseY();
@@ -394,7 +402,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
     }
   }
 
-  protected override paintHighlight(ctx: CanvasRenderingContext2D, item: AltcoinSeasonBar): void {
+  protected override paintHighlight(ctx: CanvasRenderingContext2D, item: OutperformanceBar): void {
     const target = this.targets.find((t) => t.item === item);
     if (!target) return;
     const { x, y, width, height } = target.rect;
@@ -408,7 +416,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
     ctx.strokeRect(left + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, height - 1));
   }
 
-  protected override card(item: AltcoinSeasonBar): ViewCard {
+  protected override card(item: OutperformanceBar): ViewCard {
     return {
       title: item.symbol,
       ...(item.name ? { subtitle: item.name } : {}),
@@ -420,16 +428,16 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
       },
       rows: [
         { label: this.benchmarkName(), value: this.changeText(this.data.benchmarkChange) },
-        { label: this.t('overview.season.difference'), value: this.differenceText(item) },
+        { label: this.t('overview.outperformance.difference'), value: this.differenceText(item) },
         {
-          label: this.t('overview.season.rank'),
+          label: this.t('overview.outperformance.rank'),
           value: this.digits(`${item.rank} / ${this.bars.length}`),
         },
       ],
     };
   }
 
-  protected describe(item: AltcoinSeasonBar): string {
+  protected describe(item: OutperformanceBar): string {
     return this.list([
       item.symbol,
       item.name,
@@ -438,7 +446,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
     ]);
   }
 
-  protected tooltipLines(item: AltcoinSeasonBar): readonly string[] {
+  protected tooltipLines(item: OutperformanceBar): readonly string[] {
     return [item.symbol, this.changeText(item.change), this.statusText(item.beats)];
   }
 
@@ -448,7 +456,7 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
       headers: [
         this.t('overview.symbol'),
         this.t('overview.change'),
-        this.t('overview.season.difference'),
+        this.t('overview.outperformance.difference'),
         this.benchmarkName(),
       ],
       rows: this.bars.map((b) => [
@@ -461,10 +469,10 @@ export class AltcoinSeasonBars extends CanvasView<AltcoinSeasonBar, AltcoinSeaso
   }
 }
 
-/** Creates an altcoin season bar chart in `container`. */
-export function createAltcoinSeasonBars(
+/** Creates an outperformance bar chart in `container`. */
+export function createOutperformanceBars(
   container: HTMLElement,
-  options: AltcoinSeasonBarsOptions = {},
-): AltcoinSeasonBars {
-  return new AltcoinSeasonBars(container, options);
+  options: OutperformanceBarsOptions = {},
+): OutperformanceBars {
+  return new OutperformanceBars(container, options);
 }

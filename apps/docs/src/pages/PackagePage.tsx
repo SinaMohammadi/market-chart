@@ -7,8 +7,8 @@ import { PACKAGES, readme } from '../pages';
 import type { PackageName } from '../pages';
 import { Link, useRoute } from '../site';
 import ChartTypes from '../demos/ChartTypes';
-import AltcoinSeason from '../demos/AltcoinSeason';
-import altcoinSeasonSource from '../demos/AltcoinSeason.tsx?raw';
+import Outperformance from '../demos/Outperformance';
+import outperformanceSource from '../demos/Outperformance.tsx?raw';
 import CustomGauge from '../demos/CustomGauge';
 import customGaugeSource from '../demos/CustomGauge.tsx?raw';
 import DepthSparklines from '../demos/DepthSparklines';
@@ -25,7 +25,7 @@ import totalMarketSource from '../demos/TotalMarket.tsx?raw';
 import simulatedTotalMarketSource from '../demos/simulated-total-market.ts?raw';
 import MarketRsi from '../demos/MarketRsi';
 import marketRsiSource from '../demos/MarketRsi.tsx?raw';
-import simulatedAltcoinsSource from '../demos/simulated-altcoins.ts?raw';
+import simulatedOutperformanceSource from '../demos/simulated-outperformance.ts?raw';
 import simulatedMarketSource from '../demos/simulated-market.ts?raw';
 import simulatedSentimentSource from '../demos/simulated-sentiment.ts?raw';
 import SparklineGallery from '../demos/SparklineGallery';
@@ -207,14 +207,14 @@ const DEMOS: Partial<Record<PackageName, () => ReactNode>> = {
         <CustomGauge />
       </Example>
       <Example
-        title="Altcoin season (simulated)"
+        title="Outperformance index (simulated)"
         description="The share of the 50 largest of 60 invented coins that did better than an invented benchmark over the window, the change of each coin with the benchmark as a line, and the index over time. Hover, or Tab in and use the arrow keys; nothing here is financial advice."
         sources={[
-          { file: 'AltcoinSeason.tsx', code: altcoinSeasonSource },
-          { file: 'simulated-altcoins.ts', code: simulatedAltcoinsSource },
+          { file: 'Outperformance.tsx', code: outperformanceSource },
+          { file: 'simulated-outperformance.ts', code: simulatedOutperformanceSource },
         ]}
       >
-        <AltcoinSeason />
+        <Outperformance />
       </Example>
       <Example
         title="Market dominance (simulated)"

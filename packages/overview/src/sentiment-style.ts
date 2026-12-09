@@ -10,7 +10,7 @@ import type { ViewTone } from './view.js';
 
 /** A part of the scale with its own name and colour. */
 export interface SentimentScaleBand {
-  /** Unique name, reported as `band`. The built-in keys (`fear`, …, `bitcoin`, `altcoin`, `oversold`, `overbought`) keep their translated names. */
+  /** Unique name, reported as `band`. The built-in keys (`veryLow`, …, `benchmark`, `mixed`, `others`, `oversold`, `overbought`) keep their translated names. */
   readonly key: string;
   /**
    * Where the band starts. The first band always starts at the low end of the range. Give it for all the
@@ -62,13 +62,14 @@ const NEUTRAL = '#7d8290';
 const MAX_BANDS = 12;
 
 const BAND_NAMES: ReadonlyMap<string, OverviewMessageKey> = new Map([
-  ['extremeFear', 'overview.sentiment.extremeFear'],
-  ['fear', 'overview.sentiment.fear'],
+  ['veryLow', 'overview.sentiment.veryLow'],
+  ['low', 'overview.sentiment.low'],
   ['neutral', 'overview.sentiment.neutral'],
-  ['greed', 'overview.sentiment.greed'],
-  ['extremeGreed', 'overview.sentiment.extremeGreed'],
-  ['bitcoin', 'overview.season.bitcoin'],
-  ['altcoin', 'overview.season.altcoin'],
+  ['high', 'overview.sentiment.high'],
+  ['veryHigh', 'overview.sentiment.veryHigh'],
+  ['benchmark', 'overview.outperformance.benchmarkLeads'],
+  ['mixed', 'overview.outperformance.mixed'],
+  ['others', 'overview.outperformance.othersLead'],
   ['oversold', 'overview.rsi.oversold'],
   ['overbought', 'overview.rsi.overbought'],
 ]);

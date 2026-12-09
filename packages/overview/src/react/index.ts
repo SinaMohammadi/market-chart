@@ -4,9 +4,9 @@
  * On a server they render an empty, sized container.
  */
 export {
-  AltcoinSeasonBarsView,
-  AltcoinSeasonHistoryView,
-  AltcoinSeasonScaleView,
+  OutperformanceBarsView,
+  OutperformanceHistoryView,
+  OutperformanceScaleView,
   CorrelationMatrixView,
   DepthChartView,
   DominanceDonutView,
@@ -22,9 +22,9 @@ export {
   TotalMarketView,
 } from './views.js';
 export type {
-  AltcoinSeasonBarsProps,
-  AltcoinSeasonHistoryProps,
-  AltcoinSeasonScaleProps,
+  OutperformanceBarsProps,
+  OutperformanceHistoryProps,
+  OutperformanceScaleProps,
   CorrelationMatrixProps,
   DepthChartProps,
   DominanceDonutProps,

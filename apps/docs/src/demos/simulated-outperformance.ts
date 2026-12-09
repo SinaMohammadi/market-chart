@@ -1,9 +1,9 @@
 /**
- * SIMULATED assets for the altcoin season examples: seeded random walks around an invented benchmark, with a
+ * SIMULATED assets for the outperformance examples: seeded random walks around an invented benchmark, with a
  * slow swing that favours the benchmark or the others. None of them is a real asset.
  */
 import { DAY, createRandom } from '@market-chart/testing';
-import type { SeasonAsset } from '@market-chart/overview';
+import type { OutperformanceAsset } from '@market-chart/overview';
 
 const DAYS = 900;
 const START = Date.UTC(2026, 11, 5) - (DAYS - 1) * DAY;
@@ -24,13 +24,13 @@ function prices(start: number, move: (day: number) => number) {
   });
 }
 
-export const BENCHMARK: SeasonAsset = {
+export const BENCHMARK: OutperformanceAsset = {
   symbol: 'SYN:BASE',
   data: prices(40_000, (i) => MARKET[i]!),
 };
 
 /** 60 invented coins and one invented stablecoin, each with a market cap that follows its price. */
-export const ASSETS: readonly SeasonAsset[] = [
+export const ASSETS: readonly OutperformanceAsset[] = [
   ...Array.from({ length: 60 }, (_, n) => {
     const data = prices(1 + n, (i) => MARKET[i]! + ROTATION[i]! + noise() * 0.05);
     const supply = 1e9 / (n + 1) ** 2;

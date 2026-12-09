@@ -1,6 +1,6 @@
 /**
  * `@market-chart/overview` — views of many symbols at once and of the whole market: market map
- * (treemap), heat map grid, correlation matrix, order-book depth chart, sentiment, altcoin season, market dominance and total market views, and sparklines. They
+ * (treemap), heat map grid, correlation matrix, order-book depth chart, sentiment, outperformance index, market dominance and total market views, and sparklines. They
  * share the charts' canvas surfaces, themes, translations (right to left, local digits) and accessibility
  * conventions.
  * Computations are pure functions; nothing touches the DOM at import time. React components are in
@@ -105,20 +105,20 @@ export type {
   SentimentScore,
 } from './sentiment-index.js';
 export {
-  DEFAULT_ALTCOIN_SEASON_BOUNDS,
-  altcoinSeason,
-  altcoinSeasonIndex,
-  altcoinSeasonReturns,
-} from './altcoin-season.js';
+  DEFAULT_OUTPERFORMANCE_BOUNDS,
+  outperformanceZone,
+  outperformanceIndex,
+  outperformanceReturns,
+} from './outperformance.js';
 export type {
-  AltcoinSeason,
-  AltcoinSeasonBounds,
-  AltcoinSeasonOptions,
-  AltcoinSeasonPoint,
-  AltcoinSeasonReturn,
-  AltcoinSeasonReturns,
-  SeasonAsset,
-} from './altcoin-season.js';
+  OutperformanceZone,
+  OutperformanceBounds,
+  OutperformanceOptions,
+  OutperformancePoint,
+  OutperformanceReturn,
+  OutperformanceReturns,
+  OutperformanceAsset,
+} from './outperformance.js';
 export { SentimentGauge, createSentimentGauge } from './sentiment-gauge.js';
 export type {
   SentimentGaugeData,
@@ -135,26 +135,26 @@ export type {
   SentimentHistoryOptions,
 } from './sentiment-history.js';
 export {
-  AltcoinSeasonHistory,
-  AltcoinSeasonScale,
-  DEFAULT_ALTCOIN_SEASON_COLORS,
-  altcoinSeasonBands,
-  createAltcoinSeasonHistory,
-  createAltcoinSeasonScale,
-} from './altcoin-season-views.js';
+  OutperformanceHistory,
+  OutperformanceScale,
+  DEFAULT_OUTPERFORMANCE_COLORS,
+  outperformanceBands,
+  createOutperformanceHistory,
+  createOutperformanceScale,
+} from './outperformance-views.js';
 export type {
-  AltcoinSeasonColors,
-  AltcoinSeasonHistoryOptions,
-  AltcoinSeasonScaleOptions,
-  AltcoinSeasonStyle,
-} from './altcoin-season-views.js';
-export { AltcoinSeasonBars, createAltcoinSeasonBars } from './altcoin-season-bars.js';
+  OutperformanceColors,
+  OutperformanceHistoryOptions,
+  OutperformanceScaleOptions,
+  OutperformanceStyle,
+} from './outperformance-views.js';
+export { OutperformanceBars, createOutperformanceBars } from './outperformance-bars.js';
 export type {
-  AltcoinSeasonBar,
-  AltcoinSeasonBarsData,
-  AltcoinSeasonBarsEvents,
-  AltcoinSeasonBarsOptions,
-} from './altcoin-season-bars.js';
+  OutperformanceBar,
+  OutperformanceBarsData,
+  OutperformanceBarsEvents,
+  OutperformanceBarsOptions,
+} from './outperformance-bars.js';
 export { dominanceSnapshot, marketDominance } from './dominance.js';
 export type {
   DominanceAsset,

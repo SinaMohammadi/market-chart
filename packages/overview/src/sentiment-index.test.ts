@@ -28,7 +28,7 @@ describe('sentimentIndex', () => {
     expect(last.value).toBeCloseTo(66.667, 2);
   });
 
-  it('inverts components whose high readings mean fear', () => {
+  it('inverts components whose high readings lower the index', () => {
     const data = series([1, 2, 3, 0, 1.5]);
     const plain = sentimentIndex([{ key: 'a', data }], loose);
     const inverted = sentimentIndex([{ key: 'a', data, invert: true }], loose);

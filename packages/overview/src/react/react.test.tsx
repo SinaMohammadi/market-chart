@@ -6,16 +6,16 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartProvider } from '@market-chart/react';
 import { installCanvasMock } from '@market-chart/testing';
-import type { AltcoinSeasonBars } from '../altcoin-season-bars.js';
+import type { OutperformanceBars } from '../outperformance-bars.js';
 import type { DominanceHistory } from '../dominance-history.js';
 import type { MarketMap } from '../market-map.js';
 import type { MarketMapItem } from '../market-map.js';
 import type { SentimentGauge } from '../sentiment-gauge.js';
 import type { SentimentHistory } from '../sentiment-history.js';
 import {
-  AltcoinSeasonBarsView,
-  AltcoinSeasonHistoryView,
-  AltcoinSeasonScaleView,
+  OutperformanceBarsView,
+  OutperformanceHistoryView,
+  OutperformanceScaleView,
   CorrelationMatrixView,
   DepthChartView,
   DominanceDonutView,
@@ -198,8 +198,8 @@ describe('overview React components', () => {
     expect(view.items()).toHaveLength(7);
   });
 
-  it('renders the altcoin season views and reports clicks', async () => {
-    const ref = createRef<AltcoinSeasonBars | null>();
+  it('renders the outperformance views and reports clicks', async () => {
+    const ref = createRef<OutperformanceBars | null>();
     const onSelect = vi.fn();
     const data = { benchmarkChange: 1, assets: [{ symbol: 'SYN.A', change: 5 }] };
     const points = [{ time: 0, value: 80 }];
@@ -207,9 +207,9 @@ describe('overview React components', () => {
       await act(async () =>
         root.render(
           <>
-            <AltcoinSeasonScaleView data={points[0]!} locale={locale} />
-            <AltcoinSeasonBarsView ref={ref} data={data} locale={locale} onSelect={onSelect} />
-            <AltcoinSeasonHistoryView points={points} locale={locale} />
+            <OutperformanceScaleView data={points[0]!} locale={locale} />
+            <OutperformanceBarsView ref={ref} data={data} locale={locale} onSelect={onSelect} />
+            <OutperformanceHistoryView points={points} locale={locale} />
           </>,
         ),
       );
@@ -222,9 +222,9 @@ describe('overview React components', () => {
         el.getAttribute('aria-label'),
       );
     expect(labels()).toEqual([
-      'Altcoin season index, 80, Altcoin season',
+      'Outperformance index, 80, Others lead',
       'Changes against the benchmark, Benchmark +1.00%, Beats the benchmark 1 / 1',
-      'Altcoin season history, 80, Altcoin season',
+      'Outperformance history, 80, Others lead',
     ]);
     const view = ref.current!;
     view.resize(400, 300);
@@ -236,7 +236,7 @@ describe('overview React components', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'SYN.A' }));
     await show('ar');
     expect(ref.current).toBe(view);
-    expect(labels()[0]).toContain('موسم');
+    expect(labels()[0]).toContain('التفوق');
   });
 
   it('renders the dominance views and reports the period and clicks', async () => {

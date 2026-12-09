@@ -32,11 +32,11 @@ const PRESETS: readonly (SentimentGaugeProps & { readonly title: string })[] = [
     ring: 'gradient',
     pointer: 'marker',
     messages: {
-      'overview.sentiment.extremeFear': 'Very weak',
-      'overview.sentiment.fear': 'Weak',
+      'overview.sentiment.veryLow': 'Very weak',
+      'overview.sentiment.low': 'Weak',
       'overview.sentiment.neutral': 'Balanced',
-      'overview.sentiment.greed': 'Strong',
-      'overview.sentiment.extremeGreed': 'Very strong',
+      'overview.sentiment.high': 'Strong',
+      'overview.sentiment.veryHigh': 'Very strong',
     },
   },
   {

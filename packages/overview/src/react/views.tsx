@@ -17,17 +17,17 @@ import type {
 } from 'react';
 import { I18nContext } from '@market-chart/react';
 import type { I18n } from '@market-chart/i18n';
-import { AltcoinSeasonBars } from '../altcoin-season-bars.js';
+import { OutperformanceBars } from '../outperformance-bars.js';
 import type {
-  AltcoinSeasonBar,
-  AltcoinSeasonBarsData,
-  AltcoinSeasonBarsOptions,
-} from '../altcoin-season-bars.js';
-import { AltcoinSeasonHistory, AltcoinSeasonScale } from '../altcoin-season-views.js';
+  OutperformanceBar,
+  OutperformanceBarsData,
+  OutperformanceBarsOptions,
+} from '../outperformance-bars.js';
+import { OutperformanceHistory, OutperformanceScale } from '../outperformance-views.js';
 import type {
-  AltcoinSeasonHistoryOptions,
-  AltcoinSeasonScaleOptions,
-} from '../altcoin-season-views.js';
+  OutperformanceHistoryOptions,
+  OutperformanceScaleOptions,
+} from '../outperformance-views.js';
 import type {
   CorrelationInput,
   CorrelationOptions,
@@ -390,27 +390,27 @@ export const SentimentHistoryView = forwardRef<SentimentHistory | null, Sentimen
   },
 );
 
-// ───────────────────────────── altcoin season ─────────────────────────────
+// ───────────────────────────── outperformance ─────────────────────────────
 
-export interface AltcoinSeasonScaleProps
-  extends CommonProps, Omit<AltcoinSeasonScaleOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+export interface OutperformanceScaleProps
+  extends CommonProps, Omit<OutperformanceScaleOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
   readonly data: SentimentGaugeData;
   readonly onSelect?: (reading: SentimentReading) => void;
   readonly onHover?: (reading: SentimentReading | null) => void;
 }
 
-/** Altcoin season scale of `data`; see `createAltcoinSeasonScale`. */
-export const AltcoinSeasonScaleView = forwardRef<
-  AltcoinSeasonScale | null,
-  AltcoinSeasonScaleProps
->(function AltcoinSeasonScaleView(props, ref): ReactElement {
+/** Outperformance scale of `data`; see `createOutperformanceScale`. */
+export const OutperformanceScaleView = forwardRef<
+  OutperformanceScale | null,
+  OutperformanceScaleProps
+>(function OutperformanceScaleView(props, ref): ReactElement {
   const i18n = useContext(I18nContext) ?? undefined;
   const options = {
     ...viewOptions(props, ['data']),
     i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
   };
   const { container, view } = useView(
-    (el) => new AltcoinSeasonScale(el, { ...options, autoSize: true }),
+    (el) => new OutperformanceScale(el, { ...options, autoSize: true }),
     options,
     {
       select: (p: { item: SentimentReading }) => props.onSelect?.(p.item),
@@ -422,37 +422,40 @@ export const AltcoinSeasonScaleView = forwardRef<
   return <div ref={container} className={props.className} style={boxStyle(props, 180)} />;
 });
 
-export interface AltcoinSeasonBarsProps
-  extends CommonProps, Omit<AltcoinSeasonBarsOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
-  readonly data: AltcoinSeasonBarsData;
-  readonly onSelect?: (bar: AltcoinSeasonBar) => void;
-  readonly onHover?: (bar: AltcoinSeasonBar | null) => void;
+export interface OutperformanceBarsProps
+  extends CommonProps, Omit<OutperformanceBarsOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+  readonly data: OutperformanceBarsData;
+  readonly onSelect?: (bar: OutperformanceBar) => void;
+  readonly onHover?: (bar: OutperformanceBar | null) => void;
 }
 
-/** Changes against the benchmark; see `createAltcoinSeasonBars`. */
-export const AltcoinSeasonBarsView = forwardRef<AltcoinSeasonBars | null, AltcoinSeasonBarsProps>(
-  function AltcoinSeasonBarsView(props, ref): ReactElement {
-    const i18n = useContext(I18nContext) ?? undefined;
-    const options = {
-      ...viewOptions(props, ['data']),
-      i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
-    };
-    const { container, view } = useView(
-      (el) => new AltcoinSeasonBars(el, { ...options, autoSize: true }),
-      options,
-      {
-        select: (p: { item: AltcoinSeasonBar }) => props.onSelect?.(p.item),
-        hover: (p: { item: AltcoinSeasonBar | null }) => props.onHover?.(p.item),
-      },
-      ref,
-    );
-    useEffect(() => view?.setData(props.data), [view, props.data]);
-    return <div ref={container} className={props.className} style={boxStyle(props, 300)} />;
-  },
-);
+/** Changes against the benchmark; see `createOutperformanceBars`. */
+export const OutperformanceBarsView = forwardRef<
+  OutperformanceBars | null,
+  OutperformanceBarsProps
+>(function OutperformanceBarsView(props, ref): ReactElement {
+  const i18n = useContext(I18nContext) ?? undefined;
+  const options = {
+    ...viewOptions(props, ['data']),
+    i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
+  };
+  const { container, view } = useView(
+    (el) => new OutperformanceBars(el, { ...options, autoSize: true }),
+    options,
+    {
+      select: (p: { item: OutperformanceBar }) => props.onSelect?.(p.item),
+      hover: (p: { item: OutperformanceBar | null }) => props.onHover?.(p.item),
+    },
+    ref,
+  );
+  useEffect(() => view?.setData(props.data), [view, props.data]);
+  return <div ref={container} className={props.className} style={boxStyle(props, 300)} />;
+});
 
-export interface AltcoinSeasonHistoryProps
-  extends CommonProps, Omit<AltcoinSeasonHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
+export interface OutperformanceHistoryProps
+  extends
+    CommonProps,
+    Omit<OutperformanceHistoryOptions, 'width' | 'height' | 'autoSize' | 'i18n'> {
   readonly points: readonly SentimentPoint[];
   /** A price drawn on a second scale. */
   readonly price?: PriceSeries;
@@ -462,11 +465,11 @@ export interface AltcoinSeasonHistoryProps
   readonly onPeriodChange?: (period: TimePeriod) => void;
 }
 
-/** Altcoin season history of `points`; see `createAltcoinSeasonHistory`. */
-export const AltcoinSeasonHistoryView = forwardRef<
-  AltcoinSeasonHistory | null,
-  AltcoinSeasonHistoryProps
->(function AltcoinSeasonHistoryView(props, ref): ReactElement {
+/** Outperformance history of `points`; see `createOutperformanceHistory`. */
+export const OutperformanceHistoryView = forwardRef<
+  OutperformanceHistory | null,
+  OutperformanceHistoryProps
+>(function OutperformanceHistoryView(props, ref): ReactElement {
   const i18n = useContext(I18nContext) ?? undefined;
   const { points, price } = props;
   const options = {
@@ -474,7 +477,7 @@ export const AltcoinSeasonHistoryView = forwardRef<
     i18n: props.i18n ?? (props.locale === undefined ? i18n : undefined),
   };
   const { container, view } = useView(
-    (el) => new AltcoinSeasonHistory(el, { ...options, autoSize: true }),
+    (el) => new OutperformanceHistory(el, { ...options, autoSize: true }),
     options,
     {
       select: (p: { item: SentimentHistoryItem }) => props.onSelect?.(p.item),

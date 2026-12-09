@@ -113,7 +113,7 @@ const centre = (view: SentimentHistory, back = 0) => {
 describe('sentiment history', () => {
   it('draws the bands with their names, both lines with a legend and both axes', () => {
     const t = texts(history());
-    for (const text of ['Extreme fear', 'Fear', 'Neutral', 'Greed', 'Extreme greed'])
+    for (const text of ['Very low', 'Low', 'Neutral', 'High', 'Very high'])
       expect(t).toContain(text);
     for (const text of ['0', '20', '40', '60', '80', '100']) expect(t).toContain(text);
     expect(t).toContain('Sentiment');
@@ -192,7 +192,7 @@ describe('sentiment history', () => {
     const text = card(view)!.textContent!;
     expect(text).toContain('Dec 4, 2026');
     expect(text).toContain('65');
-    expect(text).toContain('Greed');
+    expect(text).toContain('High');
     expect(text).toContain('1001.00');
     expect(texts(view, 'overlay')).toEqual(
       expect.arrayContaining(['Dec 4, 2026', '65', '1001.00']),
@@ -223,9 +223,9 @@ describe('sentiment history', () => {
   it('starts keyboard users at the newest value and steps one value at a time', () => {
     const view = history({ period: 'all', width: 300 });
     press(view.element(), 'ArrowLeft');
-    expect(live(view)).toBe('Dec 5, 2026, 72, Greed, Price 1000.00');
+    expect(live(view)).toBe('Dec 5, 2026, 72, High, Price 1000.00');
     press(view.element(), 'ArrowLeft');
-    expect(live(view)).toBe('Dec 4, 2026, 65, Greed, Price 1001.00');
+    expect(live(view)).toBe('Dec 4, 2026, 65, High, Price 1001.00');
     press(view.element(), 'ArrowRight');
     press(view.element(), 'ArrowRight');
     expect(live(view)).toContain('Dec 5, 2026');
@@ -241,7 +241,7 @@ describe('sentiment history', () => {
       [...tr.children].map((c) => c.textContent),
     );
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toEqual(['Dec 5, 2026', '72', 'Greed', '1000.00']);
+    expect(rows[0]).toEqual(['Dec 5, 2026', '72', 'High', '1000.00']);
     expect(rows[1]![0]).toBe('Dec 4, 2026');
   });
 
@@ -312,7 +312,7 @@ describe('sentiment history', () => {
     const view = history({ locale: 'fa', nativeDigits: true, period: 30 });
     expect(view.element().dir).toBe('rtl');
     expect(buttons(view).map((b) => b.textContent)).toEqual(['۳۰ روز', '۱ سال', 'همه']);
-    expect(texts(view)).toEqual(expect.arrayContaining(['طمع', 'قیمت', '۱۰۰']));
+    expect(texts(view)).toEqual(expect.arrayContaining(['بالا', 'قیمت', '۱۰۰']));
     const items = view.items();
     expect(items[0]!.rect.x).toBeLessThan(items.at(-1)!.rect.x);
     hover(view, centre(view));
@@ -328,7 +328,7 @@ describe('sentiment history', () => {
     switching.render();
     expect(buttons(switching)[0]).toBe(first);
     expect(first.textContent).toContain('روز');
-    expect(texts(switching)).toContain('طمع');
+    expect(texts(switching)).toContain('بالا');
   });
 
   it('cleans the price label and names the view', () => {
@@ -336,6 +336,6 @@ describe('sentiment history', () => {
     const view = history({ priceLabel: `SYN${rlo}X` });
     expect(texts(view)).toContain('SYN X');
     expect(view.element().getAttribute('aria-roledescription')).toBe('Sentiment history');
-    expect(view.element().getAttribute('aria-label')).toBe('Sentiment history, 72, Greed');
+    expect(view.element().getAttribute('aria-label')).toBe('Sentiment history, 72, High');
   });
 });

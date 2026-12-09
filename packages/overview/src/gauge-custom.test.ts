@@ -67,24 +67,24 @@ describe('own texts', () => {
   it('replaces any text of a view, and only that one', () => {
     const view = gauge({
       messages: {
-        'overview.sentiment.greed': 'Hot',
+        'overview.sentiment.high': 'Hot',
         'overview.sentiment.yesterday': 'The day before',
         'overview.sentiment': 'Mood',
       },
     });
     expect(texts(view)).toContain('Hot');
-    expect(texts(view)).not.toContain('Greed');
+    expect(texts(view)).not.toContain('High');
     expect(texts(view)).toContain('The day before');
     expect(view.element().getAttribute('aria-label')).toBe('Mood, 72, Hot');
     expect(meter(view).getAttribute('aria-valuetext')).toBe('72, Hot');
     view.applyOptions({ messages: {} });
     view.render();
-    expect(view.element().getAttribute('aria-label')).toBe('Sentiment gauge, 72, Greed');
+    expect(view.element().getAttribute('aria-label')).toBe('Sentiment gauge, 72, High');
   });
 
   it('wins over the translations of an I18n, cleans the text and fills in values', () => {
     const i18n = createI18n({ locale: 'fa' });
-    const view = gauge({ i18n, messages: { 'overview.sentiment.greed': `داغ${OVERRIDE}` } });
+    const view = gauge({ i18n, messages: { 'overview.sentiment.high': `داغ${OVERRIDE}` } });
     expect(meter(view).getAttribute('aria-valuetext')).toContain('داغ');
     expect(meter(view).getAttribute('aria-valuetext')).not.toContain(OVERRIDE);
     const history = keep(
@@ -124,25 +124,25 @@ describe('own bands and scale', () => {
     expect(view.items()[0]!.item.band).toBe('overbought');
     expect(view.items()[1]!.item.band).toBe('middle');
     view.applyOptions({ bands: undefined });
-    expect(view.items()[0]!.item.band).toBe('greed');
+    expect(view.items()[0]!.item.band).toBe('high');
   });
 
   it('shares the scale evenly and colours from the theme without `from` and `color`', () => {
-    const view = gauge({ bands: [{ key: 'low' }, { key: 'high' }] }, 50);
-    expect(view.items()[0]!.item.band).toBe('high');
+    const view = gauge({ bands: [{ key: 'cold' }, { key: 'hot' }] }, 50);
+    expect(view.items()[0]!.item.band).toBe('hot');
     expect(texts(view)).toContain('50');
     // Without a label, the key is the name.
-    expect(texts(view)).toContain('high');
+    expect(texts(view)).toContain('hot');
   });
 
   it('keeps the built-in names for the built-in keys', () => {
-    const view = gauge({ locale: 'ar', bands: [{ key: 'fear' }, { key: 'greed' }] }, 90);
-    expect(texts(view)).toContain('طمع');
+    const view = gauge({ locale: 'ar', bands: [{ key: 'low' }, { key: 'high' }] }, 90);
+    expect(texts(view)).toContain('مرتفع');
   });
 
   it('takes any range, spreading the default bands over it', () => {
     const view = gauge({ range: [-100, 100] }, -90);
-    expect(view.items()[0]!.item.band).toBe('extremeFear');
+    expect(view.items()[0]!.item.band).toBe('veryLow');
     expect(texts(view)).toContain('−90');
     expect(texts(view)).toContain('−60');
     expect(meter(view).getAttribute('aria-valuemin')).toBe('-100');
@@ -188,7 +188,7 @@ describe('own bands and scale', () => {
     // Back to 0 to 100: the value of 150 is no longer valid.
     view.applyOptions({ range: undefined, bands: undefined });
     expect(view.items()).toHaveLength(39);
-    expect(view.items()[0]!.item.band).toBe('extremeFear');
+    expect(view.items()[0]!.item.band).toBe('veryLow');
   });
 
   it('finds comparisons in a history with another range', () => {
@@ -208,8 +208,8 @@ describe('own looks', () => {
   it('hides or replaces the parts', () => {
     expect(texts(gauge({ showValue: false }))).not.toContain('72');
     // Only the comparison's row keeps its band name.
-    const named = texts(gauge()).filter((t) => t === 'Greed').length;
-    expect(texts(gauge({ showBand: false })).filter((t) => t === 'Greed')).toHaveLength(named - 1);
+    const named = texts(gauge()).filter((t) => t === 'High').length;
+    expect(texts(gauge({ showBand: false })).filter((t) => t === 'High')).toHaveLength(named - 1);
     expect(texts(gauge({ ticks: false }))).not.toContain('100');
     const own = texts(gauge({ ticks: [25, 50] }));
     expect(own).toEqual(expect.arrayContaining(['25', '50']));
@@ -265,7 +265,7 @@ describe('own looks', () => {
       expect(() => view.applyOptions(options), JSON.stringify(options)).toThrow();
       expect(() => createSentimentGauge(container, options)).toThrow();
     }
-    expect(view.items()[0]!.item.band).toBe('greed');
+    expect(view.items()[0]!.item.band).toBe('high');
     // A range that no longer holds the own bands is refused as well.
     view.applyOptions({ bands: RSI });
     expect(() => view.applyOptions({ range: [0, 50] })).toThrow(/bands/);

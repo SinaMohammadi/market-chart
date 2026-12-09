@@ -36,9 +36,9 @@ affiliation or endorsement.
 market-chart draws whatever data an application gives it. It does not provide market data, analysis,
 recommendations or signals. Indicators, drawing tools, price labels and statistics are mathematical
 transformations of the input data: they can be wrong if the input is wrong, delayed or incomplete, and they do not
-predict prices. The same holds for market-wide figures such as a sentiment value: words like "fear" and "greed"
-describe where a number lies on a scale, "altcoin season" how many prices rose more than another, and "oversold" and
-"overbought" how prices moved lately, not what to do. Nothing in the library, its documentation or its examples is
+predict prices. The same holds for market-wide figures such as a sentiment value: names like "very low" and "very
+high" describe where a number lies on a scale, "others lead" how many prices rose more than a benchmark, and
+"oversold" and "overbought" how prices moved lately, not what to do. Nothing in the library, its documentation or its examples is
 investment, financial, legal or tax advice.
 
 ## Indexes are not benchmarks

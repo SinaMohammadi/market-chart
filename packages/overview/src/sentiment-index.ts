@@ -10,7 +10,7 @@ export interface SentimentComponent {
   readonly data: readonly { readonly time: number; readonly value: number }[];
   /** Share in the index relative to the other components (default 1). */
   readonly weight?: number;
-  /** High readings mean fear, not greed (e.g. volatility). */
+  /** High readings lower the index instead of raising it (e.g. volatility). */
   readonly invert?: boolean;
 }
 
@@ -29,7 +29,7 @@ export interface SentimentIndexOptions {
 /** Part of a component in one day's value. */
 export interface SentimentScore {
   readonly key: string;
-  /** 0 (fear) to 100 (greed). */
+  /** 0 (low) to 100 (high). */
   readonly score: number;
   /** Share in this value: the shares of a day's scores add up to 1. */
   readonly weight: number;
@@ -39,7 +39,7 @@ export interface SentimentScore {
 export interface SentimentIndexPoint {
   /** Start of the UTC day, in milliseconds. */
   readonly time: number;
-  /** 0 (extreme fear) to 100 (extreme greed). */
+  /** 0 (very low) to 100 (very high). */
   readonly value: number;
   /** Share of the total weight that had a score that day (0 to 1). */
   readonly coverage: number;

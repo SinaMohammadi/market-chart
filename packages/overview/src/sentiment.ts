@@ -1,7 +1,7 @@
 import { OverviewError } from './errors.js';
 
 /** The five bands of a 0 to 100 sentiment value, lowest first. */
-export const SENTIMENT_BANDS = ['extremeFear', 'fear', 'neutral', 'greed', 'extremeGreed'] as const;
+export const SENTIMENT_BANDS = ['veryLow', 'low', 'neutral', 'high', 'veryHigh'] as const;
 
 export type SentimentBand = (typeof SENTIMENT_BANDS)[number];
 
@@ -18,7 +18,7 @@ export const DEFAULT_SENTIMENT_BOUNDS: SentimentBounds = [20, 40, 60, 80];
 export interface SentimentPoint {
   /** UTC time in milliseconds. */
   readonly time: number;
-  /** 0 (extreme fear) to 100 (extreme greed). */
+  /** 0 (very low) to 100 (very high). */
   readonly value: number;
 }
 

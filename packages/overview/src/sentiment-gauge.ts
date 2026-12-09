@@ -28,7 +28,7 @@ import type {
 } from './view.js';
 
 export interface SentimentGaugeData {
-  /** 0 (extreme fear) to 100 (extreme greed), or inside `range`; anything else shows "No data". */
+  /** 0 (very low) to 100 (very high), or inside `range`; anything else shows "No data". */
   readonly value: number | null;
   /** UTC time of the value in milliseconds. */
   readonly time?: number;

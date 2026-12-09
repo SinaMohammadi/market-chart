@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-// Altcoin season views: the scale, the bars against the benchmark and the history. All values are SIMULATED.
+// Others lead views: the scale, the bars against the benchmark and the history. All values are SIMULATED.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearDrawnTexts, drawnTexts, installCanvasMock } from '@market-chart/testing';
-import { createAltcoinSeasonBars } from './altcoin-season-bars.js';
-import type { AltcoinSeasonBarsData, AltcoinSeasonBarsOptions } from './altcoin-season-bars.js';
+import { createOutperformanceBars } from './outperformance-bars.js';
+import type { OutperformanceBarsData, OutperformanceBarsOptions } from './outperformance-bars.js';
 import {
-  altcoinSeasonBands,
-  createAltcoinSeasonHistory,
-  createAltcoinSeasonScale,
-} from './altcoin-season-views.js';
-import type { AltcoinSeasonScaleOptions } from './altcoin-season-views.js';
+  outperformanceBands,
+  createOutperformanceHistory,
+  createOutperformanceScale,
+} from './outperformance-views.js';
+import type { OutperformanceScaleOptions } from './outperformance-views.js';
 import { createSentimentGauge } from './sentiment-gauge.js';
 
 const DAY = 86_400_000;
@@ -61,26 +61,19 @@ const press = (view: View, key: string) =>
   view.element().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 const live = (view: View) => view.element().querySelector('[aria-live]')!.textContent;
 
-describe('altcoin season scale', () => {
-  function scale(options: AltcoinSeasonScaleOptions = {}, value: number | null = 62) {
-    const view = keep(createAltcoinSeasonScale(container, { width: 800, height: 160, ...options }));
+describe('outperformance scale', () => {
+  function scale(options: OutperformanceScaleOptions = {}, value: number | null = 62) {
+    const view = keep(
+      createOutperformanceScale(container, { width: 800, height: 160, ...options }),
+    );
     view.setData({ value, time: NOW, comparisons: [{ key: 'lastMonth', value: 20 }] });
     view.render();
     return view;
   }
 
-  it('is a line from bitcoin season to altcoin season with the value and its season', () => {
+  it("is a line from the benchmark's zone to the others' zone with the value and its zone", () => {
     const t = texts(scale({ comparisonPosition: 'none' }));
-    for (const text of [
-      '62',
-      'Neutral',
-      'Bitcoin season',
-      'Altcoin season',
-      '0',
-      '25',
-      '75',
-      '100',
-    ])
+    for (const text of ['62', 'Mixed', 'Benchmark leads', 'Others lead', '0', '25', '75', '100'])
       expect(t).toContain(text);
     // Bands lie next to each other on one line, the lowest at the left.
     const view = scale({ comparisonPosition: 'none' });
@@ -91,36 +84,44 @@ describe('altcoin season scale', () => {
     expect(bar[1]!.width / bar[0]!.width).toBeCloseTo(2, 1);
   });
 
-  it('counts exactly 25 as bitcoin season and exactly 75 as altcoin season', () => {
-    const season = (value: number) => scale({}, value).items()[0]!.item.band;
-    expect([25, 26, 74, 75].map(season)).toEqual(['bitcoin', 'neutral', 'neutral', 'altcoin']);
+  it("counts exactly 25 as the benchmark's zone and exactly 75 as the others' zone", () => {
+    const zone = (value: number) => scale({}, value).items()[0]!.item.band;
+    expect([25, 26, 74, 75].map(zone)).toEqual(['benchmark', 'mixed', 'mixed', 'others']);
   });
 
   it('is a meter with comparisons, like the gauge', () => {
     const view = scale({}, 80);
-    expect(view.element().getAttribute('aria-label')).toBe(
-      'Altcoin season index, 80, Altcoin season',
-    );
+    expect(view.element().getAttribute('aria-label')).toBe('Outperformance index, 80, Others lead');
     expect(view.element().querySelector('[role="meter"]')!.getAttribute('aria-valuetext')).toBe(
-      '80, Altcoin season',
+      '80, Others lead',
     );
     expect(texts(view)).toContain('Last month');
-    expect(view.items()[1]!.item.band).toBe('bitcoin');
+    expect(view.items()[1]!.item.band).toBe('benchmark');
   });
 
-  it('can be changed completely, and goes back to the season bands', () => {
-    const view = scale({ seasonBounds: [40, 60], seasonColors: ['#111111', '#222222', '#333333'] });
-    expect(view.items()[0]!.item.band).toBe('altcoin');
+  it('can be changed completely, and goes back to the three zones', () => {
+    const view = scale({
+      outperformanceBounds: [40, 60],
+      outperformanceColors: ['#111111', '#222222', '#333333'],
+    });
+    expect(view.items()[0]!.item.band).toBe('others');
     expect(rects(view).map((r) => r.color)).toContain('#333333');
     view.applyOptions({ bands: [{ key: 'a' }, { key: 'b' }], shape: 'arc' });
     expect(view.items()[0]!.item.band).toBe('b');
-    view.applyOptions({ bands: undefined, seasonBounds: undefined, seasonColors: undefined });
-    expect(view.items()[0]!.item.band).toBe('neutral');
-    view.applyOptions({ messages: { 'overview.season.altcoin': 'Coins lead' }, shape: undefined });
+    view.applyOptions({
+      bands: undefined,
+      outperformanceBounds: undefined,
+      outperformanceColors: undefined,
+    });
+    expect(view.items()[0]!.item.band).toBe('mixed');
+    view.applyOptions({
+      messages: { 'overview.outperformance.othersLead': 'Coins lead' },
+      shape: undefined,
+    });
     view.render();
     expect(texts(view)).toContain('Coins lead');
-    expect(() => view.applyOptions({ seasonBounds: [75, 25] })).toThrow(/bounds/);
-    expect(() => scale({ seasonColors: ['red', '#222222', '#333333'] })).toThrow(/bands/);
+    expect(() => view.applyOptions({ outperformanceBounds: [75, 25] })).toThrow(/bounds/);
+    expect(() => scale({ outperformanceColors: ['red', '#222222', '#333333'] })).toThrow(/bands/);
   });
 
   it('draws every ring and pointer on the line, and keeps 0 at the left in Persian', () => {
@@ -129,7 +130,7 @@ describe('altcoin season scale', () => {
         expect(texts(scale({ ring, pointer }))).toContain('62');
     const fa = drawn(scale({ locale: 'fa', comparisonPosition: 'none' }));
     const x = (text: string) => fa.find((t) => t.text === text)!.x;
-    expect(x('فصل بیت‌کوین')).toBeLessThan(x('فصل آلت‌کوین'));
+    expect(x('برتری معیار')).toBeLessThan(x('برتری دیگر دارایی‌ها'));
   });
 
   it('leaves out what does not fit, never the value', () => {
@@ -141,46 +142,54 @@ describe('altcoin season scale', () => {
 
   it('lends its bands to the sentiment gauge, which can be a line too', () => {
     const view = keep(
-      createSentimentGauge(container, { width: 400, height: 240, bands: altcoinSeasonBands() }),
+      createSentimentGauge(container, { width: 400, height: 240, bands: outperformanceBands() }),
     );
     view.setData({ value: 90 });
     view.render();
-    expect(texts(view)).toContain('Altcoin season');
+    expect(texts(view)).toContain('Others lead');
     view.applyOptions({ bands: undefined, shape: 'line' });
     view.render();
-    expect(texts(view)).toContain('Extreme greed');
+    expect(texts(view)).toContain('Very high');
   });
 });
 
-describe('altcoin season history', () => {
-  it('shades the three seasons behind the index', () => {
+describe('outperformance history', () => {
+  it('shades the three zones behind the index', () => {
     const points = Array.from({ length: 60 }, (_, i) => ({
       time: NOW - (59 - i) * DAY,
       value: i === 59 ? 75 : i === 58 ? 25 : 50,
     }));
-    const view = keep(createAltcoinSeasonHistory(container, { width: 800, height: 360 }));
+    const view = keep(createOutperformanceHistory(container, { width: 800, height: 360 }));
     view.setData({ points, price: points });
     view.render();
     expect(texts(view)).toEqual(
-      expect.arrayContaining(['Bitcoin season', 'Neutral', 'Altcoin season', '25', '75']),
+      expect.arrayContaining(['Benchmark leads', 'Mixed', 'Others lead', '25', '75']),
     );
-    expect(texts(view)).toContain('Altcoin season index');
+    expect(texts(view)).toContain('Outperformance index');
     expect(view.element().getAttribute('aria-label')).toBe(
-      'Altcoin season history, 75, Altcoin season',
+      'Outperformance history, 75, Others lead',
     );
     expect(
       view
         .items()
         .slice(-3)
         .map((i) => i.item.band),
-    ).toEqual(['neutral', 'bitcoin', 'altcoin']);
-    view.applyOptions({ seasonBounds: [10, 90] });
-    expect(view.items().at(-1)!.item.band).toBe('neutral');
+    ).toEqual(['mixed', 'benchmark', 'others']);
+    view.applyOptions({ outperformanceBounds: [10, 90] });
+    expect(view.items().at(-1)!.item.band).toBe('mixed');
   });
 });
 
-describe('altcoin season bars', () => {
-  const DATA: AltcoinSeasonBarsData = {
+describe('outperformance bars', () => {
+  it('refuses colours that could load something from a card', () => {
+    const url = 'url(https://example.invalid/x)';
+    for (const key of ['beatColor', 'lagColor'])
+      expect(() => createOutperformanceBars(container, { [key]: url })).toThrow(key);
+    const view = keep(createOutperformanceBars(container, { width: 400, height: 200 }));
+    expect(() => view.applyOptions({ beatColor: url })).toThrow('beatColor');
+  });
+
+  const DATA: OutperformanceBarsData = {
     benchmarkChange: 10,
     assets: [
       { symbol: 'B', change: 5, beats: false },
@@ -189,8 +198,8 @@ describe('altcoin season bars', () => {
       { symbol: 'D', change: 12 },
     ],
   };
-  function bars(options: AltcoinSeasonBarsOptions = {}, data = DATA) {
-    const view = keep(createAltcoinSeasonBars(container, { width: 600, height: 300, ...options }));
+  function bars(options: OutperformanceBarsOptions = {}, data = DATA) {
+    const view = keep(createOutperformanceBars(container, { width: 600, height: 300, ...options }));
     view.setData(data);
     view.render();
     return view;
@@ -313,7 +322,7 @@ describe('altcoin season bars', () => {
     expect(plain).not.toContain('A');
     expect(plain).not.toContain('Beats the benchmark  2');
     expect(plain).toContain('SYN:BASE  +10.00%');
-    const own = bars({ messages: { 'overview.season.beats': 'Ahead' }, decimals: 0 });
+    const own = bars({ messages: { 'overview.outperformance.beats': 'Ahead' }, decimals: 0 });
     expect(texts(own)).toEqual(expect.arrayContaining(['Ahead  2', 'Benchmark  +10%']));
     expect(texts(bars({}, { benchmarkChange: 1, assets: [] }))).toContain('No data');
     expect(texts(bars({}, { ...DATA, benchmarkChange: NaN }))).toContain('No data');

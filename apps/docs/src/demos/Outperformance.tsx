@@ -1,33 +1,33 @@
 import { useMemo, useState } from 'react';
 import {
-  altcoinSeasonIndex,
-  altcoinSeasonReturns,
+  outperformanceIndex,
+  outperformanceReturns,
   sentimentComparisons,
 } from '@market-chart/overview';
 import {
-  AltcoinSeasonBarsView,
-  AltcoinSeasonHistoryView,
-  AltcoinSeasonScaleView,
+  OutperformanceBarsView,
+  OutperformanceHistoryView,
+  OutperformanceScaleView,
 } from '@market-chart/overview/react';
 import { useTheme } from '../site';
-import { ASSETS, BENCHMARK, STABLECOINS } from './simulated-altcoins';
+import { ASSETS, BENCHMARK, STABLECOINS } from './simulated-outperformance';
 
 const DAYS = { en: 'days', fa: 'روز' };
 
 /**
- * The altcoin season index of 60 SIMULATED coins against an invented benchmark: its newest value on the scale,
+ * The outperformance index of 60 SIMULATED coins against an invented benchmark: its newest value on the scale,
  * the change of each coin against the benchmark, and the index over time. Hover any of them, or Tab in and use
  * the arrow keys.
  */
-export default function AltcoinSeason() {
+export default function Outperformance() {
   const theme = useTheme();
   const [windowDays, setWindowDays] = useState(90);
   const [locale, setLocale] = useState<'en' | 'fa'>('en');
   const [fromBenchmark, setFromBenchmark] = useState(false);
   const { history, scale, latest } = useMemo(() => {
     const options = { windowDays, topN: 50, exclude: STABLECOINS };
-    const index = altcoinSeasonIndex(ASSETS, BENCHMARK, options);
-    const newest = altcoinSeasonReturns(ASSETS, BENCHMARK, options)!;
+    const index = outperformanceIndex(ASSETS, BENCHMARK, options);
+    const newest = outperformanceReturns(ASSETS, BENCHMARK, options)!;
     return {
       history: index,
       scale: { ...newest, comparisons: sentimentComparisons(index) },
@@ -66,15 +66,15 @@ export default function AltcoinSeason() {
         </button>
         <span className="demo-note">SIMULATED coins, not financial advice</span>
       </div>
-      <AltcoinSeasonScaleView data={scale} {...common} height={190} />
-      <AltcoinSeasonBarsView
+      <OutperformanceScaleView data={scale} {...common} height={190} />
+      <OutperformanceBarsView
         data={latest}
         benchmarkLabel={BENCHMARK.symbol}
         baseline={fromBenchmark ? 'benchmark' : 'zero'}
         {...common}
         height={300}
       />
-      <AltcoinSeasonHistoryView points={history} {...common} height={300} />
+      <OutperformanceHistoryView points={history} {...common} height={300} />
     </>
   );
 }

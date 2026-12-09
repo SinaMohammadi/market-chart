@@ -292,7 +292,10 @@ export abstract class TimePlotView<
       const text = this.periodText(periods[i]!);
       if (button.textContent !== text) button.textContent = text;
       button.setAttribute('aria-pressed', String(pressed));
-      button.style.cssText = `margin:0;padding:0 9px;height:${this.buttonHeight()}px;border-radius:5px;cursor:pointer;white-space:nowrap;border:1px solid ${withAlpha(color, pressed ? 0.6 : 0.22)};background:${withAlpha(color, pressed ? 0.16 : 0)}`;
+      button.style.cssText = `margin:0;padding:0 9px;height:${this.buttonHeight()}px;border-radius:5px;cursor:pointer;white-space:nowrap`;
+      // One property at a time: a theme colour that is not a colour is dropped instead of adding CSS.
+      button.style.border = `1px solid ${withAlpha(color, pressed ? 0.6 : 0.22)}`;
+      button.style.background = withAlpha(color, pressed ? 0.16 : 0);
       button.style.font = this.font(0.95, pressed ? '600' : '');
       button.style.color = color;
     });
