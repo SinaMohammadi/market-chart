@@ -104,6 +104,7 @@ export const UI_CSS = `
 .mc-ui-dialog-body { display: flex; min-height: 0; flex: 1; }
 .mc-ui-dialog-foot { display: flex; gap: 8px; padding: 10px 16px; border-block-start: 1px solid var(--mc-ui-border); align-items: center; flex-wrap: wrap; }
 .mc-ui-dialog-foot > .mc-ui-grow { flex: 1; }
+.mc-ui-dialog-foot > .mc-ui-grow[data-message] { flex-basis: 100%; order: 1; }
 .mc-ui-tabs { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-inline-end: 1px solid var(--mc-ui-border); min-width: 170px; overflow-y: auto; }
 .mc-ui-dialog:has(> .mc-ui-settings) { height: min(640px, 100%); }
 .mc-ui-settings-side { display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--mc-ui-border); width: 200px; flex: none; }

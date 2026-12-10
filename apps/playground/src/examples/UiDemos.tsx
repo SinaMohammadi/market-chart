@@ -564,8 +564,9 @@ export function UiSettingsExample() {
         this chart or the defaults for new charts. Undo, redo, Reset this section, Restore defaults,
         Export and Import are in the dialog footer. Switch the chart type in the header: each type
         keeps its own style in the Symbol section, and line-like types draw the chosen price source.
-        The Canvas section sets the background, grid, crosshair, text, separators, border, watermark
-        and margins, and keeps colour presets you can save, rename, delete, export and import.
+        The Chart area section sets the background, grid, crosshair, text, separators, border,
+        watermark and margins, and keeps colour presets you can save, rename, delete, export and
+        import.
       </p>
     </>
   );

@@ -164,7 +164,13 @@ export function safeFileName(name: string): string {
 
 /** Saves a file through the application's handler or a temporary download link. The name is sanitised. */
 /** The text of a file the user picked (with a fallback for browsers without `Blob.text()`). */
-export function readFileText(file: Blob): Promise<string> {
+/**
+ * The text of a file the user picked. With `maxChars`, a file that cannot hold text of at most that many
+ * characters (more than 3 bytes each in UTF-8) is refused before it is read, so a huge file is never loaded.
+ */
+export function readFileText(file: Blob, maxChars?: number): Promise<string> {
+  if (maxChars !== undefined && file.size > maxChars * 3)
+    return Promise.reject(new Error('the file is too large'));
   if (typeof file.text === 'function') return file.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

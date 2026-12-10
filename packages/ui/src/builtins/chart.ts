@@ -201,7 +201,7 @@ export function chartActions(): UiActionDefinition[] {
       targets: [...BACKGROUND, 'legend'],
       locations: ['contextMenu'],
       requires: ['openSettings'],
-      // The section of the object: Canvas for the background, Symbol for the main series, Legend…
+      // The section of the object: Chart area for the background, Symbol for the main series, Legend…
       run: (ctx) => {
         const section = settingsSectionOf(ctx);
         if (section) ctx.capabilities.openSettings!(section);

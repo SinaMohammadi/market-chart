@@ -555,7 +555,7 @@ export const ar: Record<TranslationKey, Message> = {
   'color.use': 'استخدام اللون {color}',
   'color.invalid': 'اكتب اللون بصيغة #rgb أو #rrggbb أو rgb() أو rgba().',
   'color.lowContrast': 'قد يصعب قراءة نص بهذا اللون على خلفيته (التباين {ratio} إلى ١).',
-  'settings.canvas': 'لوحة الرسم',
+  'settings.canvas': 'منطقة الرسم البياني',
   'settings.colorPresets': 'مجموعات الألوان الجاهزة',
   'canvas.backgroundSection': 'الخلفية',
   'canvas.backgroundMode': 'التعبئة',

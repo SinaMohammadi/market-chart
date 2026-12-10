@@ -20,6 +20,21 @@ function inRange(value: unknown, min: number, max: number, name: string): void {
     throw new ChartError(`${name} must be a number from ${min} to ${max}, got ${String(value)}`);
 }
 
+const PLAIN_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const PLAIN_RGB =
+  /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d{1,4}|1\.0{1,4})\s*)?\)$/i;
+
+/** `#rgb`, `#rrggbb`, `rgb(r, g, b)` or `rgba(r, g, b, a)`, with channels 0–255 and opacity 0–1. */
+export function isPlainColor(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 40) return false;
+  const text = value.trim();
+  if (PLAIN_HEX.test(text)) return true;
+  if (!PLAIN_RGB.test(text)) return false;
+  const inside = text.slice(text.indexOf('(') + 1, -1).split(',');
+  if ((inside.length === 4) !== text.toLowerCase().startsWith('rgba')) return false;
+  return inside.slice(0, 3).every((n) => Number(n) <= 255);
+}
+
 function colorOrNull(value: unknown, name: string): void {
   if (value !== null && typeof value !== 'string')
     throw new ChartError(`${name} must be a colour string or null`);
@@ -71,13 +86,14 @@ export function validateChartOptions(o: ChartOptions): ChartOptions {
   positive(o.layout.fontSize, 'layout.fontSize');
   const gradient = o.layout.backgroundGradient;
   if (gradient !== null) {
+    // The canvas throws on a gradient colour it cannot read, so only plain colours are accepted here.
     if (
       typeof gradient !== 'object' ||
-      typeof gradient.top !== 'string' ||
-      typeof gradient.bottom !== 'string'
+      !isPlainColor(gradient.top) ||
+      !isPlainColor(gradient.bottom)
     )
       throw new ChartError(
-        'layout.backgroundGradient must be null or { top, bottom } colour strings',
+        'layout.backgroundGradient must be null or { top, bottom } colours (#rgb, #rrggbb, rgb() or rgba())',
       );
   }
   const border = o.layout.border;

@@ -304,7 +304,18 @@ describe('colour presets', () => {
   });
 });
 
-describe('the Canvas settings section', () => {
+describe('the Chart area settings section', () => {
+  it('is called Chart area in English, Persian and Arabic, and keeps its id and preferences key', () => {
+    const names = (['en', 'fa', 'ar'] as const).map((locale) => {
+      const label = section(create({ i18n: createI18n({ locale }) }))!.label;
+      ui?.destroy();
+      return label;
+    });
+    expect(names).toEqual(['Chart area', 'ناحیه نمودار', 'منطقة الرسم البياني']);
+    expect(section(create())!.id).toBe('canvas');
+    expect('canvas' in create().preferences.get()).toBe(true);
+  });
+
   it('comes after Appearance and holds the presets, colours, sizes, watermark and margins', () => {
     const u = create();
     const order = u.settings.list().map((s) => s.id);

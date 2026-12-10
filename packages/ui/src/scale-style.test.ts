@@ -270,7 +270,7 @@ describe('the rest of the price scale settings', () => {
 });
 
 describe('the Scales settings section', () => {
-  it('comes after Canvas and holds the price scale, its labels and the time axis', () => {
+  it('comes after Chart area and holds the price scale, its labels and the time axis', () => {
     const u = create();
     const ids = u.settings.list().map((s) => s.id);
     expect(ids.indexOf('scales')).toBe(ids.indexOf('canvas') + 1);

@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChartApi } from '@market-chart/core';
 import { CandlestickSeries, Chart, ChartProvider } from '@market-chart/react';
 import { HOUR, generateBars, installCanvasMock } from '@market-chart/testing';
 import type { ChartUi, ChartUiOptions } from '../chart-ui.js';
 import { UiPreferencesStore } from '../preferences.js';
 import { ChartInterface, useChartUi } from './index.js';
+import { UI_CSS } from './styles.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -101,7 +102,7 @@ describe('settings dialog structure', () => {
       'General',
       'Symbol',
       'Appearance',
-      'Canvas',
+      'Chart area',
       'Scales and time',
       'Legend',
       'Header',
@@ -276,7 +277,7 @@ describe('settings dialog structure', () => {
       'Symbol',
       'My app',
       'Appearance',
-      'Canvas',
+      'Chart area',
       'Scales and time',
       'Legend',
       'Header',
@@ -373,6 +374,51 @@ describe('canvas settings in the dialog', () => {
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
     await flush();
     expect(panel().textContent).toContain('This file could not be read as colour presets.');
+  });
+
+  it('does not read a file too large to import, for presets and for all preferences', async () => {
+    const { ui } = await open({}, 'en', 'canvas');
+    const huge = (): File => {
+      const file = new File(['{}'], 'big.json');
+      Object.defineProperty(file, 'size', { value: 2_000_000_000 });
+      Object.defineProperty(file, 'text', { value: vi.fn(async () => '{}') });
+      return file;
+    };
+    const pick = async (input: HTMLInputElement, file: File) => {
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+      await flush();
+    };
+    const presets = huge();
+    await pick(
+      panel().querySelector<HTMLInputElement>('input[type="file"][aria-label="Import presets"]')!,
+      presets,
+    );
+    expect(presets.text).not.toHaveBeenCalled();
+    expect(panel().textContent).toContain('This file could not be read as colour presets.');
+
+    const all = huge();
+    const before = JSON.stringify(ui.preferences.get());
+    await pick(
+      document.querySelector<HTMLInputElement>(
+        '[role="dialog"] input[type="file"]:not([aria-label])',
+      )!,
+      all,
+    );
+    expect(all.text).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain(
+      'These preferences could not be imported',
+    );
+    expect(JSON.stringify(ui.preferences.get())).toBe(before);
+    // A message from Import gets a row of its own instead of the space left between the buttons.
+    const status = document.querySelector('.mc-ui-dialog-foot [role="status"]')!;
+    expect(status.textContent).toBe(
+      'These preferences could not be imported: the file is too large',
+    );
+    expect(status.hasAttribute('data-message')).toBe(true);
+    expect(UI_CSS).toContain(
+      '.mc-ui-dialog-foot > .mc-ui-grow[data-message] { flex-basis: 100%; order: 1; }',
+    );
   });
 
   it('applies the watermark text when the field is left, not while typing', async () => {

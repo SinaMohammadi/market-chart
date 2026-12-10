@@ -119,10 +119,15 @@ export function paintArea(c: SeriesPaintContext, o: AreaSeriesOptions): void {
   ctx.beginPath();
   traceArea(c, o.lineType, height);
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, o.topColor);
-  gradient.addColorStop(1, o.bottomColor);
-  ctx.fillStyle = gradient;
-  ctx.fill();
+  try {
+    gradient.addColorStop(0, o.topColor);
+    gradient.addColorStop(1, o.bottomColor);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+  } catch {
+    // The canvas throws on a colour it cannot read (one from a saved theme, say): leave the area unfilled
+    // rather than break every frame. The line below is still drawn.
+  }
 
   ctx.beginPath();
   tracePath(c, o.lineType);

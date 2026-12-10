@@ -234,6 +234,26 @@ describe('chart style overrides', () => {
     expect(log.some((l) => l.includes('\u202e'))).toBe(false);
   });
 
+  it('refuse a gradient colour the canvas cannot read, so no frame can throw', () => {
+    const chart = chartWithData();
+    // addColorStop throws on a colour it cannot parse: a saved layout with one would break every frame.
+    for (const bad of ['nonsense', 'url(x)', '#ggg', '#11223344', 'rgb(1, 2)', 'hsl(0 0% 0%)', ''])
+      expect(() =>
+        chart.applyOptions({ layout: { backgroundGradient: { top: bad, bottom: '#203040' } } }),
+      ).toThrow(/backgroundGradient/);
+    expect(() =>
+      chart.setStyleOverrides({
+        layout: { backgroundGradient: { top: '#101820', bottom: 'red; x' } },
+      }),
+    ).toThrow(/backgroundGradient/);
+    chart.applyOptions({
+      layout: { backgroundGradient: { top: 'rgba(16, 24, 32, 0.5)', bottom: '#234' } },
+    });
+    const log = frame(chart);
+    expect(log).toContain('0 addColorStop 0 rgba(16, 24, 32, 0.5)');
+    expect(log).toContain('0 addColorStop 1 #234');
+  });
+
   it('refuse settings that are not about the look, and do not redraw when nothing changed', () => {
     const chart = chartWithData();
     expect(() => chart.setStyleOverrides({ interaction: { keyboard: false } } as never)).toThrow();

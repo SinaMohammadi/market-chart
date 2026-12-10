@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ChartUi } from '../chart-ui.js';
 import type { ToolbarItem, ToolbarLocation } from '../layout.js';
 import { foldText } from '../menu.js';
+import { MAX_UI_PREFERENCES_SIZE } from '../preferences.js';
 import { contextMenuGroups, shortcutRows } from '../settings.js';
 import type { SettingsSession } from '../settings.js';
 import type { ContextTargetKind, HeaderSection } from '../types.js';
@@ -837,7 +838,7 @@ export function SettingsFooter({
           e.target.value = '';
           if (!chosen) return;
           try {
-            const text = await readFileText(chosen);
+            const text = await readFileText(chosen, MAX_UI_PREFERENCES_SIZE);
             edit(ui, 'import', () => ui.preferences.importJson(text));
             setMessage(t('settings.imported'));
           } catch (error) {
@@ -849,7 +850,12 @@ export function SettingsFooter({
           }
         }}
       />
-      <span className="mc-ui-grow" role="status" aria-live="polite">
+      <span
+        className="mc-ui-grow"
+        role="status"
+        aria-live="polite"
+        data-message={message === null ? undefined : ''}
+      >
         {message ??
           (status === 'saving'
             ? t('settings.saving')

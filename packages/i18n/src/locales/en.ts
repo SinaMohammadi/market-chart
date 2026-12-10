@@ -521,7 +521,7 @@ export const en = {
   'color.invalid': 'Write the colour as #rgb, #rrggbb, rgb() or rgba().',
   'color.lowContrast':
     'Text in this colour may be hard to read on its background (contrast {ratio} to 1).',
-  'settings.canvas': 'Canvas',
+  'settings.canvas': 'Chart area',
   'settings.colorPresets': 'Colour presets',
   'canvas.backgroundSection': 'Background',
   'canvas.backgroundMode': 'Fill',

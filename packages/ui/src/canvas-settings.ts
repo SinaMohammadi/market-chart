@@ -21,7 +21,7 @@ const LINE_STYLE_LABELS = {
 } as const;
 
 /**
- * The "Canvas" section: colour presets, background, grid, crosshair, text, separators and border, watermark and
+ * The "Chart area" section (id `canvas`): colour presets, background, grid, crosshair, text, separators and border, watermark and
  * margins. Values are the user's where set, otherwise what the chart shows (the application's options and the
  * theme's colours).
  */

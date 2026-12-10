@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ChartUi } from '../chart-ui.js';
-import { MAX_COLOR_PRESETS, MAX_PRESET_NAME } from '../canvas-preferences.js';
+import { MAX_COLOR_PRESETS, MAX_PRESET_JSON, MAX_PRESET_NAME } from '../canvas-preferences.js';
 import { downloadFile, readFileText } from '../util.js';
 import { Icon } from './icon.js';
 
@@ -13,7 +13,7 @@ export interface ColorPresetListProps {
 }
 
 /**
- * The colour presets of the Canvas settings: apply one, save the current colours under a name, rename or
+ * The colour presets of the Chart area settings: apply one, save the current colours under a name, rename or
  * delete saved ones (the built-in dark and light presets cannot be), and export or import them as JSON.
  */
 export function ColorPresetList({ ui, filter = '', edit }: ColorPresetListProps) {
@@ -219,7 +219,7 @@ export function ColorPresetList({ ui, filter = '', edit }: ColorPresetListProps)
             if (!chosen) return;
             let text: string;
             try {
-              text = await readFileText(chosen);
+              text = await readFileText(chosen, MAX_PRESET_JSON);
             } catch {
               setMessage(t('colorPreset.importError'));
               return;

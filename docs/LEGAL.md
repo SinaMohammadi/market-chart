@@ -38,7 +38,9 @@ recommendations or signals. Indicators, drawing tools, price labels and statisti
 transformations of the input data: they can be wrong if the input is wrong, delayed or incomplete, and they do not
 predict prices. The same holds for market-wide figures such as a sentiment value: names like "very low" and "very
 high" describe where a number lies on a scale, "others lead" how many prices rose more than a benchmark, and
-"oversold" and "overbought" how prices moved lately, not what to do. Nothing in the library, its documentation or its examples is
+"oversold" and "overbought" how prices moved lately, not what to do. The countdown to a bar's close is worked
+out from the bar times (or the interval your application sets): it does not know about early closes, holidays or
+trading halts, so take real closing times from your market's own calendar. Nothing in the library, its documentation or its examples is
 investment, financial, legal or tax advice.
 
 ## Indexes are not benchmarks
@@ -95,8 +97,10 @@ alerts and markers on the chart) are **user-interface components only**:
   unless your application configures one: datafeed adapters (REST, WebSocket, SSE) and the REST storage adapter
   connect only to the URLs you pass. Symbol icons given as image URLs are loaded by the user's browser from the
   URLs you provide (with `referrerpolicy="no-referrer"`).
-- **Storage.** Interface preferences (language, toolbars, favourite and recent symbols, trading display options)
-  are kept in memory unless your application passes a storage adapter (local storage, IndexedDB or your server).
+- **Storage.** Interface preferences (language, toolbars, favourite and recent symbols, trading display options,
+  and the chart's look: series style, canvas colours, watermark text, scales, legend, colour presets, recently
+  used colours and context-menu choices) are kept in memory unless your application passes a storage adapter
+  (local storage, IndexedDB, your server, or a synced storage that keeps them in step on several devices).
   If you store preferences or layouts on a server, they may be personal data under laws such as the GDPR: tell
   your users and handle them accordingly.
 - **The documentation site** sets no cookies and loads nothing from third parties (its Content-Security-Policy

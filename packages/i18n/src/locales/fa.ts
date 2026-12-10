@@ -506,7 +506,7 @@ export const fa: Record<TranslationKey, Message> = {
   'color.use': 'استفاده از رنگ {color}',
   'color.invalid': 'رنگ را به شکل #rgb یا #rrggbb یا rgb() یا rgba() بنویسید.',
   'color.lowContrast': 'متن با این رنگ روی پس‌زمینه‌اش شاید سخت خوانده شود (کنتراست {ratio} به ۱).',
-  'settings.canvas': 'بوم نمودار',
+  'settings.canvas': 'ناحیه نمودار',
   'settings.colorPresets': 'رنگ‌بندی‌های آماده',
   'canvas.backgroundSection': 'پس‌زمینه',
   'canvas.backgroundMode': 'نوع پر کردن',

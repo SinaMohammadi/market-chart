@@ -423,7 +423,7 @@ step both ways and checked by the manager when loaded; at most `MAX_DRAWING_TOOL
 With nothing stored yet, the manager's own favourites and styles are taken over. They also hold the look of the
 main series for each chart type, the last price and the price source (`seriesStyle`, see
 [Symbol style](#symbol-style)), the canvas colours, watermark and margins (`canvas`, see
-[Canvas and colour presets](#canvas-and-colour-presets)), the price scale and time axis (`scales`, see
+[Chart area and colour presets](#chart-area-and-colour-presets)), the price scale and time axis (`scales`, see
 [Scales and time](#scales-and-time)), and the colours the user picked last
 (`recentColors`, at most 12). The recent colours and the saved colour presets (`colorPresets`, at most 20)
 are always the chart's own, like symbols and drawing tools.
@@ -572,7 +572,7 @@ loaded or imported (`isColor`, `parseColorValue`); anything that is not one of t
 dropped, so stored preferences cannot carry CSS or a `url()`. `validateSeriesStyle` and
 `mergeSeriesStyle` are exported for applications that keep the style elsewhere.
 
-## Canvas and colour presets
+## Chart area and colour presets
 
 The **Canvas** section (`'canvas'`, after Appearance) sets what is drawn around the series:
 
