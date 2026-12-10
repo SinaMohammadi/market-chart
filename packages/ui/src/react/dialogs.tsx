@@ -95,6 +95,7 @@ export function IndicatorDialog({
                     <input
                       id={id}
                       type="checkbox"
+                      className="mc-ui-check"
                       checked={params[key] === true}
                       onChange={(e) =>
                         apply(() => indicator.setParams({ [key]: e.target.checked }))
@@ -177,6 +178,7 @@ export function IndicatorDialog({
                   <legend className="mc-ui-h">{output.name}</legend>
                   <input
                     type="checkbox"
+                    className="mc-ui-check"
                     aria-label={`${t('settings.visible')}: ${output.name}`}
                     checked={o.visible ?? !output.hidden}
                     onChange={(e) => set({ visible: e.target.checked })}
@@ -335,6 +337,7 @@ export function DrawingDialog({
                     <input
                       id={id}
                       type="checkbox"
+                      className="mc-ui-check"
                       aria-label={t('style.fill')}
                       checked={s.fillColor !== 'transparent'}
                       onChange={(e) =>
@@ -387,6 +390,7 @@ export function DrawingDialog({
                 <label>
                   <input
                     type="checkbox"
+                    className="mc-ui-check"
                     checked={s.extendLeft}
                     onChange={(e) => update({ extendLeft: e.target.checked })}
                   />{' '}
@@ -395,6 +399,7 @@ export function DrawingDialog({
                 <label>
                   <input
                     type="checkbox"
+                    className="mc-ui-check"
                     checked={s.extendRight}
                     onChange={(e) => update({ extendRight: e.target.checked })}
                   />{' '}
@@ -409,6 +414,7 @@ export function DrawingDialog({
                   <span key={i} className="mc-ui-row" style={{ flex: 'none' }}>
                     <input
                       type="checkbox"
+                      className="mc-ui-check"
                       aria-label={`${t('style.levels')} ${i + 1}`}
                       checked={level.visible !== false}
                       onChange={(e) =>
@@ -445,6 +451,7 @@ export function DrawingDialog({
                 <label>
                   <input
                     type="checkbox"
+                    className="mc-ui-check"
                     checked={s.showLabels}
                     onChange={(e) => update({ showLabels: e.target.checked })}
                   />{' '}
@@ -743,6 +750,7 @@ export function ObjectTree({ ui }: { ui: ChartUi }) {
               <label className="mc-ui-menu-label" style={{ display: 'flex', gap: 6 }}>
                 <input
                   type="checkbox"
+                  className="mc-ui-check"
                   checked={markers[field]}
                   onChange={(e) =>
                     ui.preferences.update({ markers: { [field]: e.target.checked } })

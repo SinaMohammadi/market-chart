@@ -5,7 +5,23 @@
  * React components are in `@market-chart/ui/react`. Nothing touches the DOM at import time.
  */
 export { ChartUi, createChartUi } from './chart-ui.js';
-export type { ChartUiEvents, ChartUiOptions } from './chart-ui.js';
+export type { ChartUiEvents, ChartUiOptions, ChartUiSettings } from './chart-ui.js';
+export {
+  BUILT_IN_SETTINGS_SECTIONS,
+  CONTEXT_MENU_TARGETS,
+  MAX_SETTINGS_UNDO,
+  SettingsModel,
+  SettingsSession,
+  contextMenuGroups,
+  shortcutRows,
+} from './settings.js';
+export type {
+  BuiltInSettingsSection,
+  ContextMenuGroup,
+  SettingsHost,
+  SettingsOptions,
+  SettingsSessionEvents,
+} from './settings.js';
 export { ActionRegistry, UiError } from './registry.js';
 export type { ActionRegistryEvents } from './registry.js';
 export {
@@ -13,8 +29,10 @@ export {
   ContextMenuController,
   buildEntries,
   foldText,
+  objectTarget,
   resolveTarget,
   searchEntries,
+  sortActions,
 } from './menu.js';
 export type {
   ContextMenuEvents,
@@ -43,7 +61,10 @@ export {
   MAX_DRAWING_TOOL_PREFERENCES_SIZE,
   MAX_EXTENSION_PREFERENCES_SIZE,
   MAX_FAVORITE_SYMBOLS,
+  MAX_MENU_ENTRIES,
+  MAX_MENU_TARGETS,
   MAX_PREFERENCE_ENTRIES,
+  MAX_UI_PREFERENCES_SIZE,
   MAX_RECENT_SYMBOLS,
   SYMBOL_SELECTOR_MODES,
   UI_PREFERENCES_VERSION,
@@ -127,14 +148,94 @@ export type {
   UiActionDefinition,
 } from './types.js';
 export { SectionList } from './extensions.js';
+export {
+  MIN_TEXT_CONTRAST,
+  contrastRatio,
+  formatColorValue,
+  isColor,
+  parseColorValue,
+} from './colors.js';
+export type { ColorValue } from './colors.js';
+export {
+  LINE_STYLES,
+  MAX_LINE_WIDTH,
+  MAX_RECENT_COLORS,
+  MAX_SERIES_STYLE_TYPES,
+  MIN_LINE_WIDTH,
+  PRICE_SOURCES,
+  priceFromBar,
+  validateSeriesStyle,
+} from './style-preferences.js';
+export type {
+  LastPriceStyle,
+  PriceSource,
+  SeriesStyle,
+  SeriesStyleKey,
+  SeriesStylePatch,
+  SeriesStylePreferences,
+  StyleLineStyle,
+} from './style-preferences.js';
+export { STYLE_KEYS, STYLE_KIND_BY_TYPE } from './series-style.js';
+export type { StyleKind } from './series-style.js';
+export {
+  BUILT_IN_PRESET_IDS,
+  CANVAS_LIMITS,
+  CANVAS_STYLE_KEYS,
+  MAX_COLOR_PRESETS,
+  MAX_PRESET_JSON,
+  MAX_PRESET_NAME,
+  MAX_WATERMARK_TEXT,
+  WATERMARK_MODES,
+  cleanCanvasStyle,
+  cleanColorPresets,
+} from './canvas-preferences.js';
+export type {
+  CanvasStyle,
+  CanvasStyleKey,
+  ColorPreset,
+  WatermarkMode,
+} from './canvas-preferences.js';
+export { COLOR_PRESET_FILE_TYPE, canvasOverrides } from './canvas-style.js';
+export type { ColorPresetEntry, ColorPresetImport, ColorPresetsApi } from './canvas-style.js';
+export {
+  PRICE_SCALE_MODES,
+  SCALE_POSITIONS,
+  SCALE_SETTING_KEYS,
+  TIME_ZONE_CHOICES,
+  cleanScaleSettings,
+  isStoredTimeZone,
+} from './scale-preferences.js';
+export type {
+  ClockChoice,
+  ScalePosition,
+  ScaleSettingKey,
+  ScaleSettings,
+} from './scale-preferences.js';
+export { scaleOverrides } from './scale-style.js';
+export {
+  LEGEND_COLOR_KEYS,
+  LEGEND_MODES,
+  cleanLegendMode,
+  cleanLegendStyle,
+} from './legend-preferences.js';
+export type { LegendMode, LegendStyle, LegendStyleKey } from './legend-preferences.js';
+export { timeZoneName } from './scale-settings.js';
 export type {
   ChartUiFeature,
+  ColorSettingsField,
+  NumberSettingsField,
   ContextMenuInterceptor,
   KeyHandler,
   ObjectTreeItem,
   ObjectTreeItemAction,
   ObjectTreeSection,
+  ResolvedSettingsField,
+  ResolvedSettingsSection,
   SettingsField,
+  SettingsFieldCommon,
+  SettingsListField,
+  SettingsListName,
+  SettingsScope,
   SettingsSection,
   TargetResolver,
 } from './extensions.js';

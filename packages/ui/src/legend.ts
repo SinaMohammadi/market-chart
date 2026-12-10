@@ -1,9 +1,15 @@
-import { createDigitLocalizer, createPriceFormatter, safeText } from '@market-chart/core';
+import {
+  createDateFormat,
+  createDigitLocalizer,
+  createPriceFormatter,
+  safeText,
+} from '@market-chart/core';
 import type { PriceFormat, SeriesApi } from '@market-chart/core';
 import type { IndicatorHandle } from '@market-chart/indicators';
 import type { ChartUi } from './chart-ui.js';
 import { mainSeries } from './builtins/helpers.js';
 import { previousPoint } from './markers.js';
+import { activeStyleType } from './series-style.js';
 import type { LegendField } from './preferences.js';
 
 /** One labelled value of the legend (`O 1512.30`, `Vol 1.2K`, a date…). */
@@ -94,11 +100,53 @@ function dateText(ui: ChartUi, time: number, base: Intl.DateTimeFormatOptions): 
   }
 }
 
+/** The legend date: in the date format the user chose (Scales section), else the language's medium date. */
+function legendDate(ui: ChartUi, time: number): string {
+  const format = ui.preferences.get().scales.dateFormat;
+  if (!format) return dateText(ui, time, { dateStyle: 'medium' });
+  const zone = ui.chart.options().localization.timeZone;
+  try {
+    return createDateFormat(ui.i18n.formatLocale, format, {
+      ...(zone === 'local' ? {} : { timeZone: zone }),
+      calendar: ui.chart.options().localization.calendar,
+      ...numerals(ui),
+    })(time);
+  } catch {
+    return dateText(ui, time, { dateStyle: 'medium' });
+  }
+}
+
+/** The legend time: on the clock the user chose (Scales section), else the language's own clock. */
+function legendTime(ui: ChartUi, time: number): string {
+  const clock = ui.preferences.get().scales.clock;
+  if (!clock) return dateText(ui, time, { timeStyle: 'short' });
+  return dateText(
+    ui,
+    time,
+    clock === '12'
+      ? { hour: 'numeric', minute: '2-digit', hour12: true }
+      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  );
+}
+
 /**
  * Legend values at `time` (the hovered bar) or at the last bar: date, time and timestamp, open, high, low,
  * close, change and volume of the main series, and the value of every indicator output. Only fields enabled
  * in the user's legend preferences are returned, already formatted for the current language.
  */
+/**
+ * The name of the main series' chart type: its built-in type's, or for a plugin type the name of the chart
+ * type the application shows (`chartType` capability); empty when there is no name for it.
+ */
+function typeName(ui: ChartUi, series: SeriesApi): string {
+  const keys = [
+    series.type === 'custom' ? null : `chartType.${series.type}`,
+    `chartType.${activeStyleType(ui, series)}`,
+  ];
+  const key = keys.find((k): k is string => k !== null && ui.i18n.has(k));
+  return key ? ui.translate(key) : '';
+}
+
 export function legendData(ui: ChartUi, hoveredTime: number | null = null): LegendData {
   const prefs = ui.preferences.get().legend;
   const fields = prefs.fields;
@@ -107,9 +155,7 @@ export function legendData(ui: ChartUi, hoveredTime: number | null = null): Lege
   const series = mainSeries(context) ?? null;
   const indicators = ui.capabilities.indicators;
   const symbol = ui.capabilities.symbol?.value();
-  const title = series
-    ? series.options().title || symbol || t(`chartType.${series.type}`)
-    : (symbol ?? '');
+  const title = series ? series.options().title || symbol || typeName(ui, series) : (symbol ?? '');
   const last = series?.lastPoint() as Point | undefined;
   const time = hoveredTime ?? (last ? last['time']! : null);
   const empty: LegendData = {
@@ -129,14 +175,14 @@ export function legendData(ui: ChartUi, hoveredTime: number | null = null): Lege
     timeItems.push({
       key: 'date',
       label: '',
-      text: dateText(ui, time, { dateStyle: 'medium' }),
+      text: legendDate(ui, time),
       value: time,
     });
   if (fields.time)
     timeItems.push({
       key: 'time',
       label: '',
-      text: dateText(ui, time, { timeStyle: 'short' }),
+      text: legendTime(ui, time),
       value: time,
     });
   if (fields.timestamp)

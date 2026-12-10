@@ -16,9 +16,16 @@ import type { HeaderLayout, ToolbarGroup, ToolbarItem, ToolbarLocation } from '.
 import { legendData } from './legend.js';
 import type { LegendData } from './legend.js';
 import { PriceMarkers } from './markers.js';
-import { ContextMenuController, buildEntries, resolveTarget } from './menu.js';
+import { isColor } from './colors.js';
+import { SeriesStyler } from './series-style.js';
+import { CanvasStyler, createColorPresets } from './canvas-style.js';
+import { MainScaleStyler } from './scale-style.js';
+import type { ColorPresetsApi } from './canvas-style.js';
+import { ContextMenuController, buildEntries, resolveTarget, sortActions } from './menu.js';
 import type { MenuEntry } from './menu.js';
 import { UiPreferencesStore } from './preferences.js';
+import { SettingsModel } from './settings.js';
+import type { SettingsOptions, SettingsSession } from './settings.js';
 import type { UiPreferences } from './preferences.js';
 import { ActionRegistry, UiError } from './registry.js';
 import { SectionList } from './extensions.js';
@@ -27,6 +34,9 @@ import type {
   ContextMenuInterceptor,
   KeyHandler,
   ObjectTreeSection,
+  ResolvedSettingsField,
+  ResolvedSettingsSection,
+  SettingsScope,
   SettingsSection,
   TargetResolver,
 } from './extensions.js';
@@ -74,6 +84,44 @@ export interface ChartUiOptions {
    * e.g. the zone of the user's account.
    */
   readonly applicationTimeZone?: TimeZone;
+  /** Settings sections or `section/field` ids to hide, and the order of the sections (see `ui.settings`). */
+  readonly settings?: SettingsOptions;
+}
+
+/** `ui.settings`: the settings as data, for the settings dialog or any other renderer. */
+export interface ChartUiSettings {
+  /** Adds a section, or fields to a section with the same id (built-in ids included). */
+  register(section: SettingsSection): Unsubscribe;
+  /** The registered sections (not the built-in ones). */
+  sections(): readonly SettingsSection[];
+  /** Built-in and registered sections merged, in order, without hidden ones, for the scope being edited. */
+  list(): readonly ResolvedSettingsSection[];
+  /** Sections and settings whose names, in the current language, contain the query. */
+  search(query: string): readonly ResolvedSettingsSection[];
+  /** Whether a setting differs from its default in the scope being edited. */
+  isChanged(field: ResolvedSettingsField): boolean;
+  sectionChanged(id: string): boolean;
+  /** Resets one section's settings (use `session.resetSection` inside the dialog, for undo). */
+  resetSection(id: string): void;
+  /** The defaults of the scope being edited. */
+  defaults(): UiPreferences;
+  /** Hides (or shows again) a section, or one setting as `section/field`. */
+  hide(id: string, hidden?: boolean): void;
+  /** Lists these sections first, in this order. */
+  setOrder(ids: readonly string[]): void;
+  /** Starts a dialog session (live preview, undo, OK and Cancel); returns the open one if any. */
+  begin(): SettingsSession;
+  /** The open session, if the settings dialog is open. */
+  readonly session: SettingsSession | null;
+  /** The scope being edited: the open session's, else this chart. */
+  readonly scope: SettingsScope;
+  /** Adds a colour to the recent colours colour fields offer (newest first; not a colour: ignored). */
+  rememberColor(color: string): void;
+}
+
+/** The name of a theme given by name or as a theme object. */
+function normalizeThemeName(theme: ThemeInput): string {
+  return typeof theme === 'string' ? theme : ((theme as { name?: string }).name ?? '');
 }
 
 let continuousUtc: TradingSession | null = null;
@@ -112,6 +160,8 @@ export class ChartUi {
   readonly preferences: UiPreferencesStore;
   /** Visible high/low, previous close and last-price switches (see `UiPreferences.markers`). */
   readonly markers: PriceMarkers;
+  /** Puts the user's series style on the main series (see `UiPreferences.seriesStyle`). */
+  private readonly styler: SeriesStyler;
   private _capabilities: ChartUiCapabilities;
   private readonly emitter = new EventEmitter<ChartUiEvents>();
   private readonly offs: Unsubscribe[] = [];
@@ -145,16 +195,46 @@ export class ChartUi {
   private readonly keyHandlers: KeyHandler[] = [];
   private priceResolver: ((target: ContextTarget) => PriceContext | null) | null = null;
   private readonly settingsSections = new SectionList<SettingsSection>(() => this.bump());
+  /** Context-menu entries a developer took out, per target kind (`*`: every target). */
+  private readonly menuRemoved = new Map<string, Set<string>>();
+  /** Replacements a developer registered: replacement id → the id it stands in for. */
+  private readonly menuReplacements = new Map<string, string>();
+  /** Series and indicators locked from their menus (hide, move, reorder and delete are off). */
+  private readonly lockedObjects = new WeakSet<object>();
+
+  /**
+   * Series and indicators the user locked from their context menus: while locked, hiding, moving, reordering
+   * and deleting them from the menu is turned off. For this session only (not saved).
+   */
+  readonly locks: {
+    isLocked(object: object | null | undefined): boolean;
+    setLocked(object: object, locked: boolean): void;
+  } = {
+    isLocked: (object) => !!object && this.lockedObjects.has(object),
+    setLocked: (object, locked) => {
+      if (locked === this.lockedObjects.has(object)) return;
+      if (locked) this.lockedObjects.add(object);
+      else this.lockedObjects.delete(object);
+      this.bump();
+    },
+  };
   private readonly treeSections = new SectionList<ObjectTreeSection>(() => this.bump());
 
-  /** Extra settings categories (e.g. "Trading"), shown after the built-in ones. */
-  readonly settings: {
-    register(section: SettingsSection): Unsubscribe;
-    sections(): readonly SettingsSection[];
-  } = {
-    register: (section) => this.settingsSections.register(section),
-    sections: () => this.settingsSections.list(),
-  };
+  /**
+   * The settings as data: built-in and registered sections ("Trading"…), search, defaults and the dialog
+   * session (see `ChartUiSettings`).
+   */
+  readonly settings: ChartUiSettings;
+  /** Saved colour presets: save, apply, rename, delete, export and import (see `ColorPresetsApi`). */
+  readonly colorPresets: ColorPresetsApi;
+  private readonly settingsModel: SettingsModel;
+  private readonly canvasStyler: CanvasStyler;
+  private readonly scaleStyler: MainScaleStyler;
+  /** The chart's theme before any preference changed it (restored when the preference is cleared). */
+  private readonly initialTheme: ThemeInput;
+  private readonly initialCrosshair: 'normal' | 'magnet' | 'hidden';
+  /** Whether a theme preference has been applied to the chart. */
+  private themeApplied = false;
 
   /** Extra object-tree sections (e.g. orders and positions), shown after the built-in ones. */
   readonly objectTree: {
@@ -218,14 +298,34 @@ export class ChartUi {
     unregister(id: string): boolean;
     getActions(target?: ContextTargetKind): UiAction[];
     setEnabled(id: string, enabled: boolean): void;
-    /** Hides an action from context menus (a user preference; persisted). */
-    setHidden(id: string, hidden: boolean): void;
-    isHidden(id: string): boolean;
+    /**
+     * Hides an action from context menus (a user preference; persisted): from every menu, or with `target`
+     * from that target's menu only.
+     */
+    setHidden(id: string, hidden: boolean, target?: ContextTargetKind): void;
+    isHidden(id: string, target?: ContextTargetKind): boolean;
+    /** Action ids of a target's menu in the order shown (the user's order, else the default). */
+    order(target: ContextTargetKind): string[];
+    /** Sets the user's order for a target's menu (a preference); `null` goes back to the default order. */
+    setOrder(target: ContextTargetKind, ids: readonly string[] | null): void;
+    /** Moves one entry of a target's menu up (`-1`) or down (`1`) in the user's order. */
+    moveEntry(target: ContextTargetKind, id: string, delta: number): void;
+    /** Takes an entry out of one target's menu (or every context menu); the action stays registered. */
+    remove(id: string, target?: ContextTargetKind): void;
+    /**
+     * Shows `definition` instead of action `id` in one target's menu (or every context menu), in its place:
+     * the replacement gets the original's category and order unless it sets its own.
+     */
+    replace(id: string, definition: UiActionDefinition, target?: ContextTargetKind): Unsubscribe;
+    /** Undoes `remove` and `replace` for that target (or every target). */
+    restore(id: string, target?: ContextTargetKind): void;
     open(input: {
       x: number;
       y: number;
       target?: ContextTarget | null;
       event?: ContextMenuEvent;
+      /** How it was opened (a keyboard menu puts the focus on its first entry); default: the event's. */
+      source?: 'mouse' | 'touch' | 'keyboard' | 'api';
     }): void;
     close(): void;
     entriesFor(target: ContextTarget): MenuEntry[];
@@ -255,6 +355,47 @@ export class ChartUi {
     this.preferences = options.preferences ?? new UiPreferencesStore();
     this.i18n = options.i18n ?? new I18n();
     this.defaultLocale = options.defaultLocale ?? this.i18n.locale;
+    this.initialTheme = chart.options().theme;
+    this.initialCrosshair = chart.options().crosshair.mode;
+    const model = new SettingsModel(
+      this,
+      {
+        initialThemeName: () =>
+          normalizeThemeName(this.initialTheme) === 'light' ? 'light' : 'dark',
+        initialCrosshair: () => this.initialCrosshair,
+        report: (error, where) => this.reportError(error, where),
+      },
+      () => this.settingsSections.list(),
+      () => this.bump(),
+      options.settings,
+    );
+    this.settingsModel = model;
+    this.settings = {
+      register: (section) => this.settingsSections.register(section),
+      sections: () => this.settingsSections.list(),
+      list: () => model.list(),
+      search: (query) => model.search(query),
+      isChanged: (field) => model.isChanged(field),
+      sectionChanged: (id) => model.sectionChanged(id),
+      resetSection: (id) => model.resetSection(id),
+      defaults: () => model.defaults(),
+      hide: (id, hidden) => model.hide(id, hidden),
+      setOrder: (ids) => model.setOrder(ids),
+      begin: () => model.begin(),
+      rememberColor: (color) => {
+        if (!isColor(color)) return;
+        const c = color.trim();
+        const recent = this.preferences.get().recentColors;
+        if (recent[0] === c) return;
+        this.preferences.update({ recentColors: [c, ...recent.filter((r) => r !== c)] });
+      },
+      get session() {
+        return model.session;
+      },
+      get scope() {
+        return model.scope;
+      },
+    };
 
     if (options.builtins !== false) {
       const exclude = new Set(
@@ -292,6 +433,10 @@ export class ChartUi {
     this.watchCapabilities();
     this.applyPreferences(this.preferences.get());
     this.markers = new PriceMarkers(this);
+    this.styler = new SeriesStyler(this, (error, where) => this.reportError(error, where));
+    this.colorPresets = createColorPresets(this);
+    this.canvasStyler = new CanvasStyler(this, (error, where) => this.reportError(error, where));
+    this.scaleStyler = new MainScaleStyler(this, (error, where) => this.reportError(error, where));
     // The session follows the preference, the chart's time zone (for "chart") and the symbol.
     this.offs.push(
       this.preferences.on('change', () => this.syncSession()),
@@ -306,18 +451,88 @@ export class ChartUi {
       getActions: (target) =>
         registry.list({ location: 'contextMenu', ...(target ? { target } : {}) }),
       setEnabled: (id, enabled) => registry.setEnabled(id, enabled),
-      setHidden: (id, hidden) => {
-        const current = new Set(this.preferences.get().contextMenu.hidden);
+      setHidden: (id, hidden, target) => {
+        const menu = this.preferences.get().contextMenu;
+        if (target) {
+          const current = new Set(menu.hiddenIn[target] ?? []);
+          if (hidden) current.add(id);
+          else current.delete(id);
+          const hiddenIn = Object.fromEntries(
+            Object.entries({ ...menu.hiddenIn, [target]: [...current] }).filter(
+              ([, ids]) => ids.length > 0,
+            ),
+          );
+          this.preferences.update({ contextMenu: { hiddenIn } });
+          return;
+        }
+        const current = new Set(menu.hidden);
         if (hidden) current.add(id);
         else current.delete(id);
         this.preferences.update({ contextMenu: { hidden: [...current] } });
       },
-      isHidden: (id) => this.preferences.get().contextMenu.hidden.includes(id),
-      open: ({ x, y, target, event }) => {
+      isHidden: (id, target) => {
+        const menu = this.preferences.get().contextMenu;
+        return menu.hidden.includes(id) || (!!target && (menu.hiddenIn[target] ?? []).includes(id));
+      },
+      order: (target) => this.menuActions(target, false).map((a) => a.id),
+      setOrder: (target, ids) => {
+        const order = Object.fromEntries(
+          Object.entries(this.preferences.get().contextMenu.order).filter(([k]) => k !== target),
+        );
+        if (ids !== null) order[target] = [...ids];
+        this.preferences.update({ contextMenu: { order } });
+      },
+      moveEntry: (target, id, delta) => {
+        const ids = this.menuActions(target, false).map((a) => a.id);
+        const from = ids.indexOf(id);
+        if (from < 0) return;
+        const to = Math.max(0, Math.min(ids.length - 1, from + Math.sign(delta)));
+        if (to === from) return;
+        ids.splice(from, 1);
+        ids.splice(to, 0, id);
+        this.contextMenu.setOrder(target, ids);
+      },
+      remove: (id, target) => {
+        const key = target ?? '*';
+        const set = this.menuRemoved.get(key) ?? new Set<string>();
+        set.add(id);
+        this.menuRemoved.set(key, set);
+        this.bump();
+      },
+      replace: (id, definition, target) => {
+        const original = registry.get(id);
+        const off = registry.register({
+          locations: ['contextMenu'],
+          ...(original ? { category: original.category, order: original.order } : {}),
+          ...definition,
+          targets: target ? [target] : (definition.targets ?? original?.targets ?? []),
+        });
+        this.menuReplacements.set(definition.id, id);
+        this.contextMenu.remove(id, target);
+        return () => {
+          off();
+          this.menuReplacements.delete(definition.id);
+          this.contextMenu.restore(id, target);
+        };
+      },
+      restore: (id, target) => {
+        const keys = target ? [target] : [...this.menuRemoved.keys()];
+        for (const key of keys) this.menuRemoved.get(key)?.delete(id);
+        for (const [replacement, of] of [...this.menuReplacements]) {
+          if (of !== id) continue;
+          const action = registry.get(replacement);
+          if (!target || (action && action.targets.length === 1 && action.targets[0] === target)) {
+            registry.unregister(replacement);
+            this.menuReplacements.delete(replacement);
+          }
+        }
+        this.bump();
+      },
+      open: ({ x, y, target, event, source }) => {
         const resolved = target ?? (event ? this.resolveTargetOf(event) : null);
         if (!resolved)
           throw new UiError('contextMenu.open() needs a target or a core contextMenu event');
-        this.showMenu(x, y, resolved, event?.source ?? 'api');
+        this.showMenu(x, y, resolved, source ?? event?.source ?? 'api');
       },
       close: () => this.menu.close(),
       entriesFor: (target) => this.entriesFor(target),
@@ -518,6 +733,11 @@ export class ChartUi {
     }
     // The main series is the first one that is not an indicator output, so it may change with capabilities.
     if (patch.indicators) this.markers.update();
+    if (patch.indicators || patch.chartType || patch.compare) this.styler.update();
+    // The watermark shows the symbol; the exchange time zone comes from the session.
+    if (patch.symbol || patch.symbols || patch.timeframe || patch.session)
+      this.canvasStyler.update();
+    if (patch.indicators || patch.compare) this.scaleStyler.update();
     this.bump();
   }
 
@@ -767,6 +987,7 @@ export class ChartUi {
         console.error(`[market-chart/ui] feature "${id}" failed to uninstall`, error);
       }
     }
+    this.settingsModel.session?.cancel();
     this.destroyed = true;
     this.settingsSections.clear();
     this.treeSections.clear();
@@ -774,6 +995,9 @@ export class ChartUi {
     for (const off of this.capabilityOffs.splice(0)) off();
     this.menu.destroy();
     this.markers.destroy();
+    this.styler.destroy();
+    this.canvasStyler.destroy();
+    this.scaleStyler.destroy();
     if (this.ownsPreferences) this.preferences.destroy();
     this.emitter.clear();
   }
@@ -828,12 +1052,38 @@ export class ChartUi {
     };
   }
 
-  private entriesFor(target: ContextTarget): MenuEntry[] {
-    const hidden = new Set(this.preferences.get().contextMenu.hidden);
+  /**
+   * Context-menu actions of a target kind, without those a developer removed and (with `userHidden`) those
+   * the user hid, in the user's order (else the default one).
+   */
+  private menuActions(kind: ContextTargetKind, userHidden = true): UiAction[] {
+    const menu = this.preferences.get().contextMenu;
+    const removed = new Set([
+      ...(this.menuRemoved.get('*') ?? []),
+      ...(this.menuRemoved.get(kind) ?? []),
+    ]);
+    const hidden = new Set(userHidden ? [...menu.hidden, ...(menu.hiddenIn[kind] ?? [])] : []);
     const actions = this.registry
-      .list({ location: 'contextMenu', target: target.kind })
-      .filter((a) => !hidden.has(a.id));
-    return buildEntries(actions, this.menuEnvironment(this.context(target, 'contextMenu')));
+      .list({ location: 'contextMenu', target: kind })
+      .filter((a) => !removed.has(a.id) && !hidden.has(a.id))
+      .filter((a) => !a.requires?.some((r) => this._capabilities[r] === undefined));
+    return sortActions(actions, this.userOrder(kind));
+  }
+
+  /** The user's order for a target, with replacements standing in the place of what they replace. */
+  private userOrder(kind: ContextTargetKind): readonly string[] {
+    const order = this.preferences.get().contextMenu.order[kind];
+    if (!order) return [];
+    const stand = new Map([...this.menuReplacements].map(([replacement, of]) => [of, replacement]));
+    return order.map((id) => stand.get(id) ?? id);
+  }
+
+  private entriesFor(target: ContextTarget): MenuEntry[] {
+    const actions = this.menuActions(target.kind);
+    return buildEntries(actions, {
+      ...this.menuEnvironment(this.context(target, 'contextMenu')),
+      order: actions.map((a) => a.id),
+    });
   }
 
   private showMenu(
@@ -889,6 +1139,15 @@ export class ChartUi {
     if (p.theme && this.chart.options().theme !== p.theme && !this.chart.destroyed) {
       try {
         this.chart.setTheme(p.theme as ThemeInput);
+        this.themeApplied = true;
+      } catch (error) {
+        this.reportError(error, 'theme');
+      }
+    } else if (!p.theme && this.themeApplied && !this.chart.destroyed) {
+      // The preference was cleared (undo, Cancel, restore defaults): back to the chart's own theme.
+      this.themeApplied = false;
+      try {
+        this.chart.setTheme(this.initialTheme);
       } catch (error) {
         this.reportError(error, 'theme');
       }
@@ -957,7 +1216,14 @@ export class ChartUi {
     for (const off of this.capabilityOffs.splice(0)) off();
     const bump = (): void => this.bump();
     const { drawings, indicators, session, compare } = this._capabilities;
-    if (session?.subscribe) this.capabilityOffs.push(session.subscribe(() => this.syncSession()));
+    if (session?.subscribe)
+      this.capabilityOffs.push(
+        session.subscribe(() => {
+          this.syncSession();
+          // The exchange time zone may have changed with the session.
+          this.canvasStyler.update();
+        }),
+      );
     if (compare?.subscribe) this.capabilityOffs.push(compare.subscribe(bump));
     if (drawings) {
       this.capabilityOffs.push(

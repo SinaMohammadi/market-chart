@@ -7,13 +7,25 @@ import {
   StorageConflictError,
   createMemoryStorage,
   parseJson,
-  sanitizeJson,
 } from '@market-chart/persistence';
 import type { StateProvider, StorageAdapter } from '@market-chart/persistence';
+import {
+  DEFAULT_SERIES_STYLE,
+  cleanRecentColors,
+  mergeSeriesStyle,
+  validateSeriesStyle,
+} from './style-preferences.js';
+import { cleanCanvasStyle, cleanColorPresets } from './canvas-preferences.js';
+import type { CanvasStyle, ColorPreset } from './canvas-preferences.js';
+import { cleanLegendMode, cleanLegendStyle } from './legend-preferences.js';
+import type { LegendMode, LegendStyle } from './legend-preferences.js';
+import { cleanScaleSettings } from './scale-preferences.js';
+import type { ScaleSettings } from './scale-preferences.js';
+import type { SeriesStylePatch, SeriesStylePreferences } from './style-preferences.js';
 import type { HeaderSection } from './types.js';
 import { safeText } from './util.js';
 
-export const UI_PREFERENCES_VERSION = 4;
+export const UI_PREFERENCES_VERSION = 5;
 
 /** A user's placement of one action (only what differs from the action's defaults). */
 export interface ActionPlacement {
@@ -57,6 +69,10 @@ export const LEGEND_FIELDS: readonly LegendField[] = [
 export interface LegendPreferences {
   readonly visible: boolean;
   readonly fields: Readonly<Record<LegendField, boolean>>;
+  /** Values all the time, or only while the crosshair is on a bar (version 5; default `'always'`). */
+  readonly mode: LegendMode;
+  /** The user's legend colours (version 5); keys not set keep the interface's look. */
+  readonly style: LegendStyle;
 }
 
 /** Price markers drawn on the chart through the engine's price-line API. */
@@ -126,6 +142,8 @@ const DEFAULT_TRADE: TradePreferences = { confirmOrders: true, axisButton: true 
 
 const DEFAULT_LEGEND: LegendPreferences = {
   visible: true,
+  mode: 'always',
+  style: {},
   fields: {
     date: true,
     time: true,
@@ -141,6 +159,16 @@ const DEFAULT_LEGEND: LegendPreferences = {
 };
 
 /** Interface preferences: language, direction, toolbars, action placement, context menu, shortcuts. */
+/** What the user changed in the context menus. */
+export interface ContextMenuPreferences {
+  /** Actions hidden from every context menu. */
+  readonly hidden: readonly string[];
+  /** Actions hidden from one target's menu only, by target kind. */
+  readonly hiddenIn: Readonly<Record<string, readonly string[]>>;
+  /** The order the user chose for a target's menu (action ids); targets not listed keep the default. */
+  readonly order: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface UiPreferences {
   readonly version: number;
   readonly revision: number;
@@ -164,7 +192,7 @@ export interface UiPreferences {
   /** `start`/`end` of the reading direction: left/right in LTR, right/left in RTL. */
   readonly sidebar: { readonly position: SidebarPosition; readonly mode: SidebarMode };
   readonly actions: Readonly<Record<string, ActionPlacement>>;
-  readonly contextMenu: { readonly hidden: readonly string[] };
+  readonly contextMenu: ContextMenuPreferences;
   /** Custom shortcuts (`null` removes the default one). */
   readonly shortcuts: Readonly<Record<string, string | null>>;
   /** Legend over the chart: hovered bar's date, time, timestamp, OHLC, change, volume and indicator values. */
@@ -184,6 +212,30 @@ export interface UiPreferences {
    * null before any were saved. Plain JSON, validated by the drawing manager that loads it (version 4).
    */
   readonly drawingTools: unknown;
+  /**
+   * The user's style of the main series per chart type, its last-price line and label, and the price source
+   * of line-like charts (version 5). Keys not set keep the application's own series options.
+   */
+  readonly seriesStyle: SeriesStylePreferences;
+  /** Colours picked lately, newest first (offered by every colour field; version 5). */
+  readonly recentColors: readonly string[];
+  /**
+   * The user's look of the chart canvas: background, grid, crosshair, text, separators, border, watermark and
+   * margins (version 5). Keys not set keep the application's options and the theme's colours.
+   */
+  readonly canvas: CanvasStyle;
+  /** Saved colour presets (a theme and a canvas style each), this chart's own (version 5). */
+  readonly colorPresets: readonly ColorPreset[];
+  /**
+   * The price scale and time axis: scale mode, direction and side, crosshair labels, time zone, clock, date
+   * format, closed time, session breaks and shading (version 5). Keys not set keep the application's options.
+   */
+  readonly scales: ScaleSettings;
+  /**
+   * Whether the user changed these settings. A store with a `parent` (the defaults for new charts) shows the
+   * parent's values while this is false (version 5; older stored preferences count as the user's own).
+   */
+  readonly ownSettings: boolean;
 }
 
 export type UiPreferencesPatch = Partial<
@@ -200,6 +252,7 @@ export type UiPreferencesPatch = Partial<
     | 'symbols'
     | 'trade'
     | 'extensions'
+    | 'seriesStyle'
   >
 > & {
   readonly header?: Partial<UiPreferences['header']>;
@@ -208,12 +261,23 @@ export type UiPreferencesPatch = Partial<
   readonly legend?: {
     readonly visible?: boolean;
     readonly fields?: Partial<Record<LegendField, boolean>>;
+    readonly mode?: LegendMode;
+    /** Replaces the whole legend style; bad values are dropped. */
+    readonly style?: LegendStyle;
   };
   readonly markers?: Partial<MarkerPreferences>;
   readonly symbols?: Partial<SymbolPreferences>;
   readonly trade?: Partial<TradePreferences>;
   /** Merged by namespace; an `undefined` value removes that namespace. */
   readonly extensions?: Readonly<Record<string, unknown>>;
+  /** Merged by part; colours and other values are checked, and bad ones dropped. */
+  readonly seriesStyle?: SeriesStylePatch;
+  /** Replaces the whole canvas style; colours and other values are checked, and bad ones dropped. */
+  readonly canvas?: CanvasStyle;
+  /** Replaces the saved presets; bad ones are dropped. */
+  readonly colorPresets?: readonly ColorPreset[];
+  /** Replaces the whole scale settings; bad values are dropped. */
+  readonly scales?: ScaleSettings;
 };
 
 export function defaultUiPreferences(overrides: UiPreferencesPatch = {}): UiPreferences {
@@ -233,7 +297,7 @@ export function defaultUiPreferences(overrides: UiPreferencesPatch = {}): UiPref
       header: { visible: true },
       sidebar: { position: 'start', mode: 'expanded' },
       actions: {},
-      contextMenu: { hidden: [] },
+      contextMenu: { hidden: [], hiddenIn: {}, order: {} },
       shortcuts: {},
       legend: DEFAULT_LEGEND,
       markers: DEFAULT_MARKERS,
@@ -241,6 +305,12 @@ export function defaultUiPreferences(overrides: UiPreferencesPatch = {}): UiPref
       trade: DEFAULT_TRADE,
       extensions: {},
       drawingTools: null,
+      seriesStyle: DEFAULT_SERIES_STYLE,
+      recentColors: [],
+      canvas: {},
+      colorPresets: [],
+      scales: {},
+      ownSettings: false,
     },
     overrides,
   );
@@ -258,11 +328,18 @@ export function mergePreferences(base: UiPreferences, patch: UiPreferencesPatch)
     legend: {
       visible: patch.legend?.visible ?? base.legend.visible,
       fields: { ...base.legend.fields, ...patch.legend?.fields },
+      mode: patch.legend?.mode ? cleanLegendMode(patch.legend.mode) : base.legend.mode,
+      style: patch.legend?.style ? cleanLegendStyle(patch.legend.style) : base.legend.style,
     },
     markers: { ...base.markers, ...patch.markers },
     symbols: { ...base.symbols, ...patch.symbols },
     trade: { ...base.trade, ...patch.trade },
     extensions: mergeExtensions(base.extensions, patch.extensions),
+    seriesStyle: mergeSeriesStyle(base.seriesStyle, patch.seriesStyle),
+    recentColors: patch.recentColors ? cleanRecentColors(patch.recentColors) : base.recentColors,
+    canvas: patch.canvas ? cleanCanvasStyle(patch.canvas) : base.canvas,
+    colorPresets: patch.colorPresets ? cleanColorPresets(patch.colorPresets) : base.colorPresets,
+    scales: patch.scales ? cleanScaleSettings(patch.scales) : base.scales,
   } as UiPreferences;
 }
 
@@ -281,6 +358,73 @@ export const MAX_PREFERENCE_ENTRIES = 500;
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
+/** At most this many targets with their own hidden entries or order. */
+export const MAX_MENU_TARGETS = 32;
+/** At most this many entries per target. */
+export const MAX_MENU_ENTRIES = 200;
+const TARGET_KIND = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
+
+/** Ids per context-menu target (`chart`, `priceAxis`, `legend`…), each list cleaned on its own. */
+function cleanTargetLists(input: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [kind, list] of Object.entries(input as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_MENU_TARGETS) break;
+    if (!TARGET_KIND.test(kind) || !Array.isArray(list)) continue;
+    const ids = [
+      ...new Set(list.filter((id): id is string => typeof id === 'string' && ID.test(id))),
+    ].slice(0, MAX_MENU_ENTRIES);
+    if (ids.length) out[kind] = ids;
+  }
+  return out;
+}
+
+/**
+ * Most characters in a preferences file: an import or stored copy that is longer is refused before it is read.
+ * Preferences with every list full stay well below it, so an export always imports again.
+ */
+export const MAX_UI_PREFERENCES_SIZE = 4 * 1024 * 1024;
+const MAX_JSON_DEPTH = 32;
+const MAX_JSON_STRING = 200_000;
+const MAX_JSON_ITEMS = 200_000;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const DROP: unique symbol = Symbol('drop');
+
+/**
+ * Plain JSON out of untrusted data, value by value: a string or list that is too long, a value nested too deeply
+ * and a number that is not finite are dropped on their own, so one bad value never costs the whole file. Values
+ * no JSON file can hold (functions, class instances) are a programming error and still throw.
+ */
+function cleanJson(value: unknown, path: string, depth: number): unknown {
+  if (value === null || typeof value === 'boolean') return value;
+  if (depth > MAX_JSON_DEPTH) return DROP;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : DROP;
+  if (typeof value === 'string') return value.length > MAX_JSON_STRING ? DROP : value;
+  if (Array.isArray(value)) {
+    if (value.length > MAX_JSON_ITEMS) return DROP;
+    const out: unknown[] = [];
+    for (const [i, item] of value.entries()) {
+      const clean = cleanJson(item, `${path}[${i}]`, depth + 1);
+      if (clean !== DROP && clean !== undefined) out.push(clean);
+    }
+    return out;
+  }
+  if (typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value) as unknown;
+    if (proto !== Object.prototype && proto !== null)
+      throw new PersistenceError(`${path} must be a plain object`);
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      if (UNSAFE_KEYS.has(key)) continue;
+      const clean = cleanJson((value as Record<string, unknown>)[key], `${path}.${key}`, depth + 1);
+      if (clean !== DROP && clean !== undefined) out[key] = clean;
+    }
+    return out;
+  }
+  if (value === undefined) return undefined;
+  throw new PersistenceError(`${path} has unsupported type ${typeof value}`);
+}
+
 /** Version N → N + 1 steps; version 0 is how preferences looked before versioning (flat `hidden` list). */
 const MIGRATIONS: Record<number, (input: Record<string, unknown>) => Record<string, unknown>> = {
   0: (p) => ({
@@ -294,6 +438,8 @@ const MIGRATIONS: Record<number, (input: Record<string, unknown>) => Record<stri
   2: (p) => ({ ...p, version: 3, symbols: DEFAULT_SYMBOLS, trade: DEFAULT_TRADE, extensions: {} }),
   // Version 4 added the drawing-tool preferences; older preferences have none.
   3: (p) => ({ ...p, version: 4, drawingTools: null }),
+  // Version 5 marks whether the settings are the user's own; before parents existed, stored ones always were.
+  4: (p) => ({ ...p, version: 5, ownSettings: true }),
 };
 
 /**
@@ -301,7 +447,7 @@ const MIGRATIONS: Record<number, (input: Record<string, unknown>) => Record<stri
  * package's sanitiser), migrated to the current version, unknown or invalid entries dropped, defaults filled in.
  */
 export function validateUiPreferences(input: unknown): UiPreferences {
-  let p = sanitizeJson(input) as Record<string, unknown>;
+  let p = cleanJson(input, '$', 0) as Record<string, unknown>;
   if (!p || typeof p !== 'object' || Array.isArray(p))
     throw new PersistenceError('preferences must be an object');
   let version = typeof p['version'] === 'number' ? p['version'] : 0;
@@ -406,11 +552,17 @@ export function validateUiPreferences(input: unknown): UiPreferences {
       ),
     },
     actions,
-    contextMenu: { hidden: [...new Set(hidden)].slice(0, MAX_PREFERENCE_ENTRIES) },
+    contextMenu: {
+      hidden: [...new Set(hidden)].slice(0, MAX_PREFERENCE_ENTRIES),
+      hiddenIn: cleanTargetLists(obj(p['contextMenu'])['hiddenIn']),
+      order: cleanTargetLists(obj(p['contextMenu'])['order']),
+    },
     shortcuts,
     legend: {
       visible: typeof legend['visible'] === 'boolean' ? legend['visible'] : d.legend.visible,
       fields,
+      mode: cleanLegendMode(legend['mode']),
+      style: cleanLegendStyle(legend['style']),
     },
     markers,
     symbols: {
@@ -430,6 +582,12 @@ export function validateUiPreferences(input: unknown): UiPreferences {
     },
     extensions,
     drawingTools,
+    seriesStyle: validateSeriesStyle(p['seriesStyle']),
+    recentColors: cleanRecentColors(p['recentColors']),
+    canvas: cleanCanvasStyle(p['canvas']),
+    colorPresets: cleanColorPresets(p['colorPresets']),
+    scales: cleanScaleSettings(p['scales']),
+    ownSettings: p['ownSettings'] === true,
   };
 }
 
@@ -443,6 +601,42 @@ export function isStoredSymbol(value: unknown): value is string {
   );
 }
 
+/**
+ * Preferences that belong to one chart rather than to how it looks: they are never taken from the parent store,
+ * and changing them does not stop a chart from following its parent.
+ */
+export const OWN_KEYS = ['symbols', 'drawingTools', 'recentColors', 'colorPresets'] as const;
+
+/** This chart's own data (symbols, drawing tools, recent colours, colour presets) out of a set of preferences. */
+export function ownPart(p: UiPreferences): Pick<UiPreferences, (typeof OWN_KEYS)[number]> {
+  return {
+    symbols: p.symbols,
+    drawingTools: p.drawingTools,
+    recentColors: p.recentColors,
+    colorPresets: p.colorPresets,
+  };
+}
+
+/** The preferences without the save counters, `ownSettings` and the chart's own data. */
+export function lookPart(p: UiPreferences): Record<string, unknown> {
+  const {
+    revision: _r,
+    savedAt: _s,
+    symbols: _y,
+    drawingTools: _d,
+    recentColors: _c,
+    colorPresets: _p,
+    ownSettings: _o,
+    ...rest
+  } = p;
+  return rest;
+}
+
+/** The preferences without the save counters and the chart's own data (what a parent provides). */
+function settingsPart(p: UiPreferences): string {
+  return JSON.stringify(lookPart(p));
+}
+
 export type PreferencesStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
 export interface UiPreferencesStoreOptions {
@@ -454,6 +648,12 @@ export interface UiPreferencesStoreOptions {
   readonly autoSave?: boolean;
   readonly debounceMs?: number;
   readonly now?: () => number;
+  /**
+   * The user's defaults for new charts (another store, e.g. saved under a different id). This store starts
+   * from its values, follows them until it has values of its own (loaded, changed or imported), and "restore
+   * defaults" returns to them. Without a parent the defaults are the application's (`defaults`).
+   */
+  readonly parent?: UiPreferencesStore;
 }
 
 export interface UiPreferencesEvents {
@@ -476,14 +676,23 @@ export class UiPreferencesStore {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private _status: PreferencesStatus = 'idle';
   private saving: Promise<void> | null = null;
+  private holds = 0;
+  private heldFrom = '';
+  private heldStatus: PreferencesStatus = 'idle';
+  private readonly offParent: Unsubscribe | null = null;
+  /** The store of the user's defaults for new charts, if any (see `UiPreferencesStoreOptions.parent`). */
+  readonly parent: UiPreferencesStore | null;
 
   constructor(options: UiPreferencesStoreOptions = {}) {
     this.options = options;
     this.id = options.id ?? 'ui-preferences';
     this.storage =
       options.storage ?? createMemoryStorage<UiPreferences>({ validate: validateUiPreferences });
+    this.parent = options.parent ?? null;
     this.defaults = defaultUiPreferences(options.defaults);
-    this.current = this.defaults;
+    // Validated, so the values are in the same shape as every later change (an unchanged replace is a no-op).
+    this.current = validateUiPreferences(this.getDefaults());
+    if (this.parent) this.offParent = this.parent.on('change', () => this.syncFromParent());
   }
 
   get(): UiPreferences {
@@ -494,8 +703,70 @@ export class UiPreferencesStore {
     return this._status;
   }
 
+  /** Whether this store shows its parent's values (it has a parent and no settings of its own). */
+  get followsParent(): boolean {
+    return this.parent !== null && !this.current.ownSettings;
+  }
+
+  /**
+   * Drops this chart's own settings and follows the parent again ("use the defaults for new charts"). Its
+   * symbols and drawing tools are kept. Does nothing without a parent.
+   */
+  followParent(): void {
+    if (!this.parent) return;
+    const before = JSON.stringify(this.current);
+    this.current = { ...this.current, ownSettings: false };
+    this.syncFromParent(true);
+    if (JSON.stringify(this.current) !== before) this.markDirty();
+  }
+
+  /** While the user has not changed a setting: the parent's values, with this chart's own data kept. */
+  private syncFromParent(force = false): void {
+    if (this.current.ownSettings || !this.parent) return;
+    const own = Object.fromEntries(OWN_KEYS.map((key) => [key, this.current[key]]));
+    const next = validateUiPreferences({
+      ...this.getDefaults(),
+      ...own,
+      revision: this.current.revision,
+      savedAt: this.current.savedAt,
+      ownSettings: false,
+    });
+    if (!force && JSON.stringify(next) === JSON.stringify(this.current)) return;
+    this.current = next;
+    this.emitter.emit('change', { preferences: next });
+  }
+
+  /** What "restore defaults" returns to: the parent's current values, or the application defaults. */
   getDefaults(): UiPreferences {
-    return this.defaults;
+    if (!this.parent) return this.defaults;
+    return validateUiPreferences({
+      ...this.parent.get(),
+      revision: 0,
+      savedAt: 0,
+      ownSettings: false,
+    });
+  }
+
+  /**
+   * Keeps changes from being saved until the returned release is called (the settings dialog holds saves while
+   * it is open, so Cancel writes nothing). On release a save is scheduled only when the values differ from those
+   * when the hold began, or a save was already due. Holds nest.
+   */
+  holdSaves(): () => void {
+    if (this.holds++ === 0) {
+      this.heldFrom = JSON.stringify(this.current);
+      this.heldStatus = this._status;
+      this.cancelTimer();
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--this.holds > 0) return;
+      if (JSON.stringify(this.current) !== this.heldFrom || this.heldStatus === 'dirty')
+        this.markDirty();
+      else this.setStatus(this.heldStatus);
+    };
   }
 
   on<K extends keyof UiPreferencesEvents>(
@@ -510,10 +781,19 @@ export class UiPreferencesStore {
     patch: UiPreferencesPatch | ((current: UiPreferences) => UiPreferencesPatch),
   ): UiPreferences {
     const next = typeof patch === 'function' ? patch(this.current) : patch;
-    return this.replace(mergePreferences(this.current, next));
+    const merged = mergePreferences(this.current, next);
+    // A changed setting makes the settings the user's own (symbols and drawing tools do not count).
+    const own =
+      next.ownSettings === undefined &&
+      !merged.ownSettings &&
+      settingsPart(validateUiPreferences(merged)) !== settingsPart(this.current);
+    return this.replace(own ? { ...merged, ownSettings: true } : merged);
   }
 
-  /** Replaces all preferences (e.g. from a workspace), keeping the stored revision. */
+  /**
+   * Replaces all preferences (e.g. from a workspace, or the settings dialog's Cancel), keeping the stored
+   * revision. `ownSettings` is taken as given.
+   */
   replace(preferences: unknown): UiPreferences {
     const validated = validateUiPreferences({
       ...(preferences as object),
@@ -527,20 +807,30 @@ export class UiPreferencesStore {
     return validated;
   }
 
-  /** Restores the application defaults (optionally keeping some fields, e.g. the language). */
+  /**
+   * Restores the defaults: the application's, or the parent's (and the chart follows its parent again unless
+   * some fields are kept, e.g. the language).
+   */
   reset(keep: readonly (keyof UiPreferencesPatch)[] = []): UiPreferences {
     const kept: Record<string, unknown> = {};
     for (const key of keep) kept[key] = this.current[key];
-    return this.replace(mergePreferences(this.defaults, kept as UiPreferencesPatch));
+    if (keep.length) kept['ownSettings'] = true;
+    return this.replace(mergePreferences(this.getDefaults(), kept as UiPreferencesPatch));
   }
 
   /** Loads stored preferences; resolves false when nothing is stored. Invalid data is reported, not applied. */
   async load(): Promise<boolean> {
     try {
       const stored = await this.storage.load(this.id);
-      if (!stored) return false;
+      if (!stored) {
+        // Nothing of its own yet: the defaults for new charts (loaded meanwhile) apply.
+        this.syncFromParent();
+        return false;
+      }
       this.cancelTimer();
       this.current = validateUiPreferences(stored);
+      // Following the defaults: take their latest values (they may have changed since this was saved).
+      this.syncFromParent();
       this.emitter.emit('change', { preferences: this.current });
       this.setStatus('saved');
       return true;
@@ -562,18 +852,23 @@ export class UiPreferencesStore {
     }
   }
 
+  /** The preferences as JSON text: indented to be readable, or compact if indenting would pass the size limit. */
   exportJson(): string {
     const { revision: _r, savedAt: _s, ...rest } = this.current;
-    return JSON.stringify(rest, null, 2);
+    const text = JSON.stringify(rest, null, 2);
+    return text.length <= MAX_UI_PREFERENCES_SIZE ? text : JSON.stringify(rest);
   }
 
   /** Validates and applies exported preferences. Throws a `PersistenceError` with the reason when invalid. */
   importJson(text: string): UiPreferences {
-    return this.replace(validateUiPreferences(parseJson(text)));
+    // Imported settings are the user's choice, even when exported from a chart that followed its parent.
+    const parsed = parseJson(text, { maxBytes: MAX_UI_PREFERENCES_SIZE });
+    return this.replace({ ...validateUiPreferences(parsed), ownSettings: true });
   }
 
   destroy(): void {
     this.cancelTimer();
+    this.offParent?.();
     this.emitter.clear();
   }
 
@@ -610,7 +905,7 @@ export class UiPreferencesStore {
 
   private markDirty(): void {
     this.setStatus('dirty');
-    if (this.options.autoSave === false) return;
+    if (this.options.autoSave === false || this.holds > 0) return;
     this.cancelTimer();
     this.timer = setTimeout(() => {
       this.timer = null;

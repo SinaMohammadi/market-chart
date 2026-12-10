@@ -41,17 +41,26 @@ export type {
   Unsubscribe,
 } from './model/types.js';
 
-export { defaultChartOptions } from './options/chart-options.js';
+export { CANVAS_THEME_KEYS, defaultChartOptions } from './options/chart-options.js';
 export type {
+  BackgroundGradient,
+  CanvasThemeKey,
+  ChartBorderOptions,
   ChartFormatters,
   ChartOptions,
   ChartOptionsInput,
+  ChartStyleOverrides,
+  PriceScaleSide,
   CrosshairLineOptions,
   CrosshairMode,
   GridLineOptions,
   InteractionOptions,
   LineStyle,
+  WatermarkOptions,
 } from './options/chart-options.js';
+export { MAX_WATERMARK_LENGTH, isTimeZone } from './options/validate.js';
+export { DATE_FORMATS, HOUR_CYCLES, createDateFormat } from './time/time-format.js';
+export type { DateFormat, DateFormatOptions, HourCycle } from './time/time-format.js';
 export { defaultSeriesOptions } from './options/series-options.js';
 export type {
   AreaSeriesOptions,

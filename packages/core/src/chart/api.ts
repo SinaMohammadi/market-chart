@@ -9,7 +9,12 @@ import type {
   TimeRange,
   Unsubscribe,
 } from '../model/types.js';
-import type { ChartFormatters, ChartOptions, ChartOptionsInput } from '../options/chart-options.js';
+import type {
+  ChartFormatters,
+  ChartOptions,
+  ChartOptionsInput,
+  ChartStyleOverrides,
+} from '../options/chart-options.js';
 import type { SeriesOptions, SeriesOptionsInput } from '../options/series-options.js';
 import type { PriceScaleOptions } from '../scales/price-scale.js';
 import type { TimeScaleOptions } from '../scales/time-scale.js';
@@ -59,6 +64,15 @@ export interface SeriesApi<T extends SeriesType = SeriesType> {
   length(): number;
   applyOptions(options: SeriesOptionsInput<T>): void;
   options(): Readonly<SeriesOptions<T>>;
+  /**
+   * A second layer of options on top of `applyOptions`, replaced as a whole: what is set here wins, and
+   * `null` (or `{}`) takes the layer off so the options set with `applyOptions` and the theme's colours come
+   * back. Meant for a user's style choices (`@market-chart/ui` uses it), so the application's own options
+   * stay untouched underneath. Setting the same overrides again does not redraw.
+   */
+  setStyleOverrides(overrides: SeriesOptionsInput<T> | null): void;
+  /** The current style overrides (empty when none). */
+  styleOverrides(): Readonly<SeriesOptionsInput<T>>;
   /**
    * Custom price formatter for this series (axis labels, crosshair). Kept out of `options` so options
    * stay serialisable. Pass null to go back to `priceFormat`.
@@ -184,6 +198,12 @@ export interface ContextMenuEvent extends ChartPointerEvent {
   readonly source: 'mouse' | 'touch' | 'keyboard';
   /** Price axis side when `region` is `priceAxis`. */
   readonly side: 'left' | 'right' | null;
+  /**
+   * Id of the price scale on that side (`'right'` or `'left'`) when `region` is `priceAxis`: the same as
+   * `side` unless `layout.priceScaleSide` swaps the scales. Always set by the chart; optional so events built by hand
+   * (in tests) stay valid.
+   */
+  readonly priceScaleId?: string | null;
   /** Bar time and logical index under the point (null outside the data / axes without time). */
   readonly time: number | null;
   readonly logical: number | null;
@@ -234,11 +254,30 @@ export interface ChartApi {
     options?: SeriesOptionsInput<'custom'>,
   ): SeriesApi<'custom'>;
   removeSeries(series: SeriesApi): void;
+  /** Every series, in the order they were added. */
   series(): readonly SeriesApi[];
+  /** The series of a pane in draw order: the first is drawn first (at the back), the last on top. */
+  paneSeries(pane: number): readonly SeriesApi[];
+  /**
+   * Moves a series to place `index` of its pane's draw order (0: at the back; clamped to the pane), for
+   * "bring forward" and "send back". `series()` keeps the order the series were added in.
+   */
+  moveSeries(series: SeriesApi, index: number): void;
   applyOptions(options: ChartOptionsInput): void;
+  /** The options in effect: the application's, with any style overrides on top. */
   options(): Readonly<ChartOptions>;
   setTheme(theme: ThemeInput): void;
+  /** The theme in effect, with any colour overrides on top. */
   theme(): ChartTheme;
+  /**
+   * Puts the user's look on top of the application's options: canvas colours, grid, crosshair lines, text
+   * size, pane separators, a gradient background, a border, a watermark and margins (`ChartStyleOverrides`).
+   * `applyOptions` and `setTheme` keep working underneath, and `null` takes the overrides away again. Only
+   * those settings are accepted (anything else throws, and the chart stays as it was); setting the same
+   * overrides again does nothing.
+   */
+  setStyleOverrides(overrides: ChartStyleOverrides | null): void;
+  styleOverrides(): Readonly<ChartStyleOverrides>;
   /**
    * Locale for axis dates and (with `localization.localizeNumbers`) numbers. Re-labels the axes without
    * recreating the chart; UI translations live in `@market-chart/i18n`.
@@ -275,6 +314,14 @@ export interface ChartApi {
   setCrosshairPosition(time: number, price?: number | null, pane?: number): void;
   /** Hides the crosshair. */
   clearCrosshair(): void;
+  /**
+   * Locks the vertical crosshair line at the bar nearest to `time`: it stays there while the pointer moves
+   * (the horizontal line still follows the pointer) and after it leaves. `null` unlocks it.
+   * `crosshairMove` events then give the locked bar's time and data.
+   */
+  lockCrosshairTime(time: number | null): void;
+  /** The time the vertical crosshair line is locked at, or null. */
+  lockedCrosshairTime(): number | null;
   /** Renders pending changes synchronously. */
   render(): void;
   /** Composites all layers into a new canvas. */

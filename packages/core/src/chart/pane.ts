@@ -40,8 +40,9 @@ export class Pane {
     return this._scales.get(LEFT_SCALE_ID)!;
   }
 
-  axisScale(side: AxisSide): PriceScale {
-    return side === 'left' ? this.leftScale : this.rightScale;
+  /** The scale drawn on `side`; with `swapped` (`layout.priceScaleSide: 'left'`) the two scales trade sides. */
+  axisScale(side: AxisSide, swapped = false): PriceScale {
+    return (side === 'left') !== swapped ? this.leftScale : this.rightScale;
   }
 
   get scales(): IterableIterator<PriceScale> {

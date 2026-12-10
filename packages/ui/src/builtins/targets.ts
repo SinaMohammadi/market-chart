@@ -2,6 +2,8 @@ import type { PriceScaleMode } from '@market-chart/core';
 import type { ActionContext, SubmenuItem, UiActionDefinition } from '../types.js';
 import { copyText } from '../util.js';
 import { formatPrice, formatTime } from './helpers.js';
+import { isMainPriceScale } from '../scale-style.js';
+import { canShiftSeries, paneChoices, shiftSeries } from './objects.js';
 
 /** `ALIGN_EDGES` of drawing-tools (ui only imports its types). */
 const ALIGN_EDGES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const;
@@ -73,7 +75,7 @@ export function pointActions(): UiActionDefinition[] {
       labelValues: (ctx) => ({ value: formatPrice(ctx, pointPrice(ctx) ?? 0, ctx.target?.series) }),
       icon: 'copy',
       category: 'point',
-      targets: POINT,
+      targets: [...POINT, 'chart', 'pane'],
       locations: ['contextMenu'],
       order: 20,
       isEnabled: (ctx) => pointPrice(ctx) !== null,
@@ -249,6 +251,7 @@ export function drawingActions(): UiActionDefinition[] {
             ? 'drawing.unfavorite'
             : 'drawing.favorite',
         ),
+      description: 'drawing.favorite',
       icon: 'star',
       category: 'drawing',
       order: 60,
@@ -319,6 +322,7 @@ export function drawingActions(): UiActionDefinition[] {
       ...base,
       id: 'drawing.lock',
       label: (ctx) => ctx.t(current(ctx)?.locked ? 'drawing.unlock' : 'drawing.lock'),
+      description: 'object.lockToggle',
       icon: 'lock',
       category: 'drawing-arrange',
       order: 10,
@@ -329,6 +333,7 @@ export function drawingActions(): UiActionDefinition[] {
       ...base,
       id: 'drawing.visibility',
       label: (ctx) => ctx.t(current(ctx)?.visible === false ? 'drawing.show' : 'drawing.hide'),
+      description: 'object.visibility',
       icon: 'eye-off',
       category: 'drawing-arrange',
       order: 20,
@@ -352,6 +357,31 @@ export function drawingActions(): UiActionDefinition[] {
       category: 'drawing-arrange',
       order: 40,
       run: (ctx) => ctx.capabilities.drawings!.sendToBack(selected(ctx)),
+    },
+    {
+      ...base,
+      id: 'drawing.moveToPane',
+      label: 'object.moveToPane',
+      icon: 'move',
+      category: 'drawing-arrange',
+      order: 45,
+      // Only panes with a series to attach the drawing to.
+      isVisible: (ctx) => !!current(ctx) && ctx.chart.panes().length > 1,
+      isEnabled: (ctx) => current(ctx)?.locked !== true,
+      submenu: (ctx) => {
+        const drawing = current(ctx)!;
+        const on = ctx.chart.series().find((s) => s.id === drawing.seriesId);
+        const pane = on?.options().pane ?? 0;
+        return paneChoices(
+          ctx,
+          pane,
+          (index) => {
+            const series = ctx.chart.paneSeries(index)[0];
+            if (series) ctx.capabilities.drawings!.update(drawing.id, { seriesId: series.id });
+          },
+          { newPane: false, onlyWithSeries: true },
+        );
+      },
     },
     {
       ...base,
@@ -393,6 +423,9 @@ export function drawingActions(): UiActionDefinition[] {
 
 export function indicatorActions(): UiActionDefinition[] {
   const indicator = (ctx: ActionContext) => ctx.target?.indicator;
+  const locked = (ctx: ActionContext) => ctx.ui.locks.isLocked(indicator(ctx));
+  /** The indicator's output series in this chart. */
+  const outputs = (ctx: ActionContext) => [...(indicator(ctx)?.series().values() ?? [])];
   const base = {
     targets: ['indicator'] as const,
     locations: ['contextMenu'] as const,
@@ -440,9 +473,11 @@ export function indicatorActions(): UiActionDefinition[] {
       id: 'indicator.visibility',
       label: (ctx) =>
         ctx.t(indicator(ctx)?.visible() === false ? 'indicator.show' : 'indicator.hide'),
+      description: 'object.visibility',
       icon: 'eye-off',
       category: 'indicator',
       order: 40,
+      isEnabled: (ctx) => !locked(ctx),
       run: (ctx) => {
         const i = indicator(ctx)!;
         i.setVisible(!i.visible());
@@ -455,25 +490,44 @@ export function indicatorActions(): UiActionDefinition[] {
       icon: 'move',
       category: 'indicator',
       order: 50,
+      isEnabled: (ctx) => !locked(ctx),
       submenu: (ctx) => {
         const i = indicator(ctx)!;
-        const current = i.pane();
-        const items: SubmenuItem[] = ctx.chart.panes().map((pane) => ({
-          id: `pane-${pane.index}`,
-          label: pane.index === 0 ? 'indicator.mainPane' : 'indicator.paneN',
-          labelValues: { index: pane.index + 1 },
-          checked: pane.index === current,
-          disabled: pane.index === current,
-          run: () => i.moveToPane(pane.index),
-        }));
-        items.push({
-          id: 'new',
-          label: 'indicator.newPane',
-          separatorBefore: true,
-          run: () => i.moveToPane('new'),
-        });
-        return items;
+        return paneChoices(ctx, i.pane(), (pane) =>
+          i.moveToPane(pane >= ctx.chart.panes().length ? 'new' : pane),
+        );
       },
+    },
+    {
+      ...base,
+      id: 'indicator.bringForward',
+      label: 'object.bringForward',
+      icon: 'front',
+      category: 'indicator',
+      order: 52,
+      isEnabled: (ctx) => !locked(ctx) && canShiftSeries(ctx.chart, outputs(ctx), 1),
+      run: (ctx) => shiftSeries(ctx.chart, outputs(ctx), 1),
+    },
+    {
+      ...base,
+      id: 'indicator.sendBackward',
+      label: 'object.sendBackward',
+      icon: 'back',
+      category: 'indicator',
+      order: 54,
+      isEnabled: (ctx) => !locked(ctx) && canShiftSeries(ctx.chart, outputs(ctx), -1),
+      run: (ctx) => shiftSeries(ctx.chart, outputs(ctx), -1),
+    },
+    {
+      ...base,
+      id: 'indicator.lock',
+      label: (ctx) => ctx.t(locked(ctx) ? 'object.unlock' : 'object.lock'),
+      description: 'object.lockToggle',
+      icon: 'lock',
+      category: 'indicator',
+      order: 56,
+      isActive: (ctx) => locked(ctx),
+      run: (ctx) => ctx.ui.locks.setLocked(indicator(ctx)!, !locked(ctx)),
     },
     {
       ...base,
@@ -496,6 +550,7 @@ export function indicatorActions(): UiActionDefinition[] {
       label: 'indicator.remove',
       icon: 'trash',
       category: 'indicator-danger',
+      isEnabled: (ctx) => !locked(ctx),
       run: (ctx) => indicator(ctx)!.remove(),
     },
   ];
@@ -503,7 +558,37 @@ export function indicatorActions(): UiActionDefinition[] {
 
 export function axisActions(): UiActionDefinition[] {
   const scale = (ctx: ActionContext) =>
-    ctx.chart.priceScale(ctx.target?.side ?? 'right', ctx.target?.pane ?? 0);
+    ctx.chart.priceScale(
+      ctx.target?.priceScaleId ?? ctx.target?.side ?? 'right',
+      ctx.target?.pane ?? 0,
+    );
+  /**
+   * Mode and direction of the main series' scale are kept in the preferences (Scales section), so the
+   * choice is saved and the dialog shows it; other scales change for this session only.
+   */
+  const setScale = (
+    ctx: ActionContext,
+    patch: { mode?: PriceScaleMode; invertScale?: boolean; autoScale?: boolean },
+  ): void => {
+    const target = scale(ctx);
+    if (!isMainPriceScale(ctx.ui, target.id, target.pane)) {
+      target.applyOptions(patch);
+      return;
+    }
+    const scales = { ...ctx.ui.preferences.get().scales };
+    if (patch.mode !== undefined) scales.priceScaleMode = patch.mode;
+    if (patch.invertScale !== undefined) scales.invertScale = patch.invertScale;
+    if (patch.autoScale !== undefined) scales.autoScale = patch.autoScale;
+    ctx.ui.preferences.update({ scales });
+  };
+  /** Time axis switches are kept in the preferences (Scales section), so they hold over the dialog's. */
+  const toggleTime = (
+    ctx: ActionContext,
+    key: 'closedTime' | 'sessionBreaks' | 'closedShading',
+    current: boolean,
+  ): void => {
+    ctx.ui.preferences.update({ scales: { ...ctx.ui.preferences.get().scales, [key]: !current } });
+  };
   const price = {
     targets: ['priceAxis'] as const,
     locations: ['contextMenu'] as const,
@@ -525,7 +610,7 @@ export function axisActions(): UiActionDefinition[] {
       icon: 'auto',
       order: 20,
       isActive: (ctx) => scale(ctx).options().autoScale,
-      run: (ctx) => scale(ctx).applyOptions({ autoScale: !scale(ctx).options().autoScale }),
+      run: (ctx) => setScale(ctx, { autoScale: !scale(ctx).options().autoScale }),
     },
     {
       ...price,
@@ -534,7 +619,7 @@ export function axisActions(): UiActionDefinition[] {
       icon: 'invert',
       order: 30,
       isActive: (ctx) => scale(ctx).options().invertScale,
-      run: (ctx) => scale(ctx).applyOptions({ invertScale: !scale(ctx).options().invertScale }),
+      run: (ctx) => setScale(ctx, { invertScale: !scale(ctx).options().invertScale }),
     },
     {
       ...price,
@@ -548,7 +633,28 @@ export function axisActions(): UiActionDefinition[] {
           label: `scaleMode.${value}`,
         })),
       value: (ctx) => scale(ctx).options().mode,
-      select: (ctx, value) => scale(ctx).applyOptions({ mode: value as PriceScaleMode }),
+      select: (ctx, value) => setScale(ctx, { mode: value as PriceScaleMode }),
+    },
+    {
+      ...price,
+      id: 'axis.moveSide',
+      label: (ctx) => ctx.t(ctx.target?.side === 'left' ? 'axis.moveRight' : 'axis.moveLeft'),
+      description: 'axis.moveSide',
+      icon: 'move',
+      order: 50,
+      // The main scale, while it is on one side.
+      isVisible: (ctx) => {
+        const target = scale(ctx);
+        return (
+          isMainPriceScale(ctx.ui, target.id, target.pane) &&
+          ctx.chart.options().layout.priceScaleSide !== 'both'
+        );
+      },
+      run: (ctx) => {
+        const scales = { ...ctx.ui.preferences.get().scales };
+        scales.scalePosition = ctx.target?.side === 'left' ? 'right' : 'left';
+        ctx.ui.preferences.update({ scales });
+      },
     },
     {
       id: 'axis.resetTime',
@@ -583,10 +689,7 @@ export function axisActions(): UiActionDefinition[] {
       locations: ['contextMenu'],
       order: 30,
       isActive: (ctx) => ctx.chart.timeScale().options().calendar,
-      run: (ctx) => {
-        const ts = ctx.chart.timeScale();
-        ts.applyOptions({ calendar: !ts.options().calendar });
-      },
+      run: (ctx) => toggleTime(ctx, 'closedTime', ctx.chart.timeScale().options().calendar),
     },
     {
       id: 'axis.sessionBreaks',
@@ -599,10 +702,7 @@ export function axisActions(): UiActionDefinition[] {
       // Only with a trading session (the symbol's, or one set on the chart).
       isVisible: (ctx) => ctx.chart.timeScale().session() !== null,
       isActive: (ctx) => ctx.chart.timeScale().options().sessionBreaks,
-      run: (ctx) => {
-        const ts = ctx.chart.timeScale();
-        ts.applyOptions({ sessionBreaks: !ts.options().sessionBreaks });
-      },
+      run: (ctx) => toggleTime(ctx, 'sessionBreaks', ctx.chart.timeScale().options().sessionBreaks),
     },
     {
       id: 'axis.closedShading',
@@ -614,10 +714,7 @@ export function axisActions(): UiActionDefinition[] {
       order: 32,
       isVisible: (ctx) => ctx.chart.timeScale().session() !== null,
       isActive: (ctx) => ctx.chart.timeScale().options().closedShading,
-      run: (ctx) => {
-        const ts = ctx.chart.timeScale();
-        ts.applyOptions({ closedShading: !ts.options().closedShading });
-      },
+      run: (ctx) => toggleTime(ctx, 'closedShading', ctx.chart.timeScale().options().closedShading),
     },
     {
       id: 'axis.settings',
@@ -627,7 +724,7 @@ export function axisActions(): UiActionDefinition[] {
       targets: ['priceAxis', 'timeAxis'],
       locations: ['contextMenu'],
       requires: ['openSettings'],
-      run: (ctx) => ctx.capabilities.openSettings!('appearance'),
+      run: (ctx) => ctx.capabilities.openSettings!('scales'),
     },
   ];
 }

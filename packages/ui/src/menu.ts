@@ -1,9 +1,11 @@
 import { EventEmitter } from '@market-chart/core';
-import type { ContextMenuEvent, Unsubscribe } from '@market-chart/core';
+import type { ContextMenuEvent, SeriesApi, Unsubscribe } from '@market-chart/core';
+import type { IndicatorHandle } from '@market-chart/indicators';
 import type {
   ActionContext,
   ChartUiCapabilities,
   ContextTarget,
+  ContextTargetKind,
   SubmenuItem,
   UiAction,
 } from './types.js';
@@ -23,7 +25,13 @@ export function resolveTarget(
   const base = { event, pane: event.pane, time: event.time, price: event.price };
   switch (event.region) {
     case 'priceAxis':
-      return { ...base, kind: 'priceAxis', side: event.side ?? 'right' };
+      return {
+        ...base,
+        kind: 'priceAxis',
+        side: event.side ?? 'right',
+        // Core before 0.8 has no priceScaleId: the side is the scale's id there.
+        priceScaleId: event.priceScaleId ?? event.side ?? 'right',
+      };
     case 'timeAxis':
       return { ...base, kind: 'timeAxis' };
     case 'separator':
@@ -57,6 +65,62 @@ export function resolveTarget(
   }
 }
 
+/**
+ * A target for an object shown outside the chart's canvas, such as a row of the legend, opened at a
+ * viewport point. Its `event` stands in for the chart's own event: no time, price or region.
+ */
+export function objectTarget(
+  kind: ContextTargetKind,
+  input: {
+    readonly x: number;
+    readonly y: number;
+    readonly source: 'mouse' | 'touch' | 'keyboard';
+    readonly pane?: number | null;
+    readonly series?: SeriesApi;
+    readonly indicator?: IndicatorHandle;
+  },
+): ContextTarget {
+  let prevented = false;
+  const event = {
+    x: input.x,
+    y: input.y,
+    clientX: input.x,
+    clientY: input.y,
+    region: 'none',
+    pane: input.pane ?? null,
+    paneX: Number.NaN,
+    paneY: Number.NaN,
+    pointerType: input.source === 'touch' ? 'touch' : 'mouse',
+    button: 2,
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    source: input.source,
+    side: null,
+    priceScaleId: null,
+    time: null,
+    logical: null,
+    price: null,
+    series: [],
+    preventDefault: () => {
+      prevented = true;
+    },
+    get defaultPrevented() {
+      return prevented;
+    },
+  } as unknown as ContextMenuEvent;
+  return {
+    kind,
+    event,
+    pane: input.pane ?? null,
+    time: null,
+    price: null,
+    ...(input.series ? { series: input.series } : {}),
+    ...(input.indicator ? { indicator: input.indicator } : {}),
+  };
+}
+
 // ───────────────────────────── entries ─────────────────────────────
 
 export interface MenuItemEntry {
@@ -71,6 +135,8 @@ export interface MenuItemEntry {
   readonly disabled: boolean;
   /** null when the item is not checkable. */
   readonly checked: boolean | null;
+  /** One choice of several (a radio entry) rather than an on/off switch. */
+  readonly radio?: boolean;
   /** Information row, not executable. */
   readonly info: boolean;
   readonly children: readonly MenuEntry[] | null;
@@ -96,6 +162,10 @@ export const CATEGORY_ORDER = [
   'indicator',
   'indicator-danger',
   'point',
+  // A series' own actions after what is under the pointer.
+  'series',
+  'series-danger',
+  'legend',
   'axis',
   'pane',
   'view',
@@ -113,17 +183,26 @@ export interface MenuBuildEnvironment {
   readonly shortcutOf: (action: UiAction) => string | undefined;
   readonly labelOf: (action: UiAction, context: ActionContext) => string;
   readonly confirmOf: (action: UiAction, context: ActionContext) => string | null;
+  /**
+   * Place of each action id in the order the user chose for this target; actions not in it follow in the
+   * default order. Separators then go wherever the category changes.
+   */
+  readonly order?: readonly string[];
 }
 
-/** Builds the menu for a set of actions (already filtered by target and user preferences). */
-export function buildEntries(actions: readonly UiAction[], env: MenuBuildEnvironment): MenuEntry[] {
-  const ctx = env.context;
-  const available = actions.filter((action) => env.isAvailable(action, ctx));
+/**
+ * Actions in menu order: by category (`CATEGORY_ORDER`), then `order`, then registration; with a user
+ * `order` (action ids), those first in that order and the rest after them in the default order.
+ */
+export function sortActions(
+  actions: readonly UiAction[],
+  order: readonly string[] = [],
+): UiAction[] {
   const rank = (category: string | undefined): number => {
     const index = CATEGORY_ORDER.indexOf(category ?? '');
     return index < 0 ? CATEGORY_ORDER.length : index;
   };
-  const sorted = available
+  const byDefault = actions
     .map((action, i) => ({ action, i }))
     .sort(
       (a, b) =>
@@ -132,6 +211,22 @@ export function buildEntries(actions: readonly UiAction[], env: MenuBuildEnviron
         a.i - b.i,
     )
     .map((x) => x.action);
+  if (!order.length) return byDefault;
+  const place = (action: UiAction): number => {
+    const index = order.indexOf(action.id);
+    return index < 0 ? order.length : index;
+  };
+  return byDefault
+    .map((action, i) => ({ action, i }))
+    .sort((a, b) => place(a.action) - place(b.action) || a.i - b.i)
+    .map((x) => x.action);
+}
+
+/** Builds the menu for a set of actions (already filtered by target and user preferences). */
+export function buildEntries(actions: readonly UiAction[], env: MenuBuildEnvironment): MenuEntry[] {
+  const ctx = env.context;
+  const available = actions.filter((action) => env.isAvailable(action, ctx));
+  const sorted = sortActions(available, env.order);
   const out: MenuEntry[] = [];
   let lastCategory: string | undefined;
   for (const action of sorted) {
@@ -152,6 +247,7 @@ export function buildEntries(actions: readonly UiAction[], env: MenuBuildEnviron
         ...(choice.icon ? { icon: choice.icon } : {}),
         disabled: false,
         checked: choice.value === current,
+        radio: true,
         info: false,
         children: null,
         searchable: false,
@@ -172,6 +268,7 @@ export function buildEntries(actions: readonly UiAction[], env: MenuBuildEnviron
       ...(shortcut ? { shortcut } : {}),
       disabled: disabled || (children !== null && children.length === 0 && !action.run),
       checked: action.isActive ? action.isActive(ctx) : null,
+      radio: false,
       info: false,
       children: children && action.run ? null : children,
       searchable: action.searchable === true,
@@ -202,6 +299,7 @@ function submenuEntries(
       ...(item.icon ? { icon: item.icon } : {}),
       disabled: item.disabled === true,
       checked: item.checked ?? null,
+      radio: item.radio === true,
       info: item.info === true,
       children: item.children
         ? submenuEntries(action, item.children, `${parentPath} › ${label}`, env)

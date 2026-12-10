@@ -15,9 +15,11 @@ export function paintBars(c: SeriesPaintContext, o: BarSeriesOptions): void {
     : Math.max(1, Math.floor(spacing * 0.2));
   const tick = Math.max(0, Math.floor(spacing * 0.4) - Math.floor(lineWidth / 2));
   const half = Math.floor(lineWidth / 2);
+  const byPrevious = o.colorByPreviousClose;
   let current = '';
   for (let i = c.from; i <= c.to; i++) {
-    const color = colors?.[i] ?? (close[i]! >= open[i]! ? o.upColor : o.downColor);
+    const up = byPrevious && i > 0 ? close[i]! >= close[i - 1]! : close[i]! >= open[i]!;
+    const color = colors?.[i] ?? (up ? o.upColor : o.downColor);
     if (color !== current) {
       ctx.fillStyle = color;
       current = color;

@@ -15,6 +15,13 @@ export interface BaseSeriesOptions {
   priceFormat: PriceFormat;
   /** Label with the latest value on the price axis. */
   lastValueVisible: boolean;
+  /**
+   * Under the last-value label, the time left until the last bar closes (`mm:ss`, or `h:mm:ss`), redrawn
+   * once a second while it shows. Nothing is shown once the bar has closed. Off by default.
+   */
+  countdownVisible: boolean;
+  /** Bar length for the countdown in milliseconds; 0 (default) uses the most common distance between bars. */
+  countdownInterval: number;
   /** Horizontal line at the latest value. */
   priceLineVisible: boolean;
   /** `null` uses the series colour. */
@@ -34,6 +41,13 @@ export interface BaseSeriesOptions {
 export interface CandlestickSeriesOptions extends BaseSeriesOptions {
   upColor: string;
   downColor: string;
+  /** Fill the candle body. Off with `borderVisible` on draws outlined candles. */
+  bodyVisible: boolean;
+  /**
+   * Colour each candle by comparing its close with the previous candle's close instead of its own open.
+   * The first candle still compares with its open.
+   */
+  colorByPreviousClose: boolean;
   wickVisible: boolean;
   borderVisible: boolean;
   /** `null` uses the body colour. */
@@ -48,6 +62,8 @@ export interface BarSeriesOptions extends BaseSeriesOptions {
   downColor: string;
   openVisible: boolean;
   thinBars: boolean;
+  /** Colour each bar by its close against the previous bar's close instead of its own open. */
+  colorByPreviousClose: boolean;
 }
 
 export type LineType = 'simple' | 'step';
@@ -119,6 +135,8 @@ const baseDefaults: BaseSeriesOptions = {
   priceScaleId: 'right',
   priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
   lastValueVisible: true,
+  countdownVisible: false,
+  countdownInterval: 0,
   priceLineVisible: true,
   priceLineColor: null,
   priceLineWidth: 1,
@@ -137,6 +155,8 @@ export function defaultSeriesOptions<T extends SeriesType>(
       ...baseDefaults,
       upColor: theme.upColor,
       downColor: theme.downColor,
+      bodyVisible: true,
+      colorByPreviousClose: false,
       wickVisible: true,
       borderVisible: true,
       wickUpColor: null,
@@ -150,6 +170,7 @@ export function defaultSeriesOptions<T extends SeriesType>(
       downColor: theme.downColor,
       openVisible: true,
       thinBars: true,
+      colorByPreviousClose: false,
     }),
     line: () => ({
       ...baseDefaults,

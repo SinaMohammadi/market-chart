@@ -1,16 +1,28 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ChartUi } from '../chart-ui.js';
 import type { ToolbarItem, ToolbarLocation } from '../layout.js';
-import { LEGEND_FIELDS, MARKER_FIELDS } from '../preferences.js';
-import type { ActionContext, ContextTargetKind, HeaderSection, UiAction } from '../types.js';
-import type { SettingsField } from '../extensions.js';
-import { downloadFile, formatShortcut, shortcutKeyOf } from '../util.js';
+import { foldText } from '../menu.js';
+import { contextMenuGroups, shortcutRows } from '../settings.js';
+import type { SettingsSession } from '../settings.js';
+import type { ContextTargetKind, HeaderSection } from '../types.js';
+import type {
+  ResolvedSettingsField,
+  ResolvedSettingsSection,
+  SettingsListField,
+} from '../extensions.js';
+import { downloadFile, formatShortcut, readFileText, shortcutKeyOf } from '../util.js';
+import { ColorField, NumberField } from './color-field.js';
 import { Icon } from './icon.js';
+import { ColorPresetList } from './color-presets.js';
+import { TextField } from './text-field.js';
 import { usePreferences, useUiVersion } from './hooks.js';
 
 export type SettingsCategory =
   | 'general'
+  | 'series'
   | 'appearance'
+  | 'canvas'
+  | 'scales'
   | 'legend'
   | 'header'
   | 'sidebar'
@@ -20,7 +32,10 @@ export type SettingsCategory =
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   'general',
+  'series',
   'appearance',
+  'canvas',
+  'scales',
   'legend',
   'header',
   'sidebar',
@@ -28,36 +43,6 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   'language',
   'shortcuts',
 ];
-
-const TARGET_ORDER: readonly ContextTargetKind[] = [
-  'chart',
-  'candlestick',
-  'series',
-  'indicator',
-  'drawing',
-  'priceAxis',
-  'timeAxis',
-  'pane',
-  'order',
-  'position',
-  'alert',
-  'marker',
-];
-const TARGET_LABELS: Record<ContextTargetKind, string> = {
-  chart: 'menu.label',
-  pane: 'menu.pane',
-  candlestick: 'chartType.candlestick',
-  series: 'chartType.line',
-  indicator: 'header.indicators',
-  drawing: 'header.drawingTools',
-  drawingHandle: 'header.drawingTools',
-  priceAxis: 'axis.scaleMode',
-  timeAxis: 'menu.timeframe',
-  order: 'target.order',
-  position: 'target.position',
-  alert: 'target.alert',
-  marker: 'target.marker',
-};
 
 /** Records a key combination as `Mod+Shift+K` style text. */
 function comboOf(event: React.KeyboardEvent): string | null {
@@ -73,68 +58,302 @@ function comboOf(event: React.KeyboardEvent): string | null {
   return parts.join('+');
 }
 
+/** Runs a change through the open settings session (one undo step), or directly without one. */
+function edit(ui: ChartUi, key: string, apply: () => void, throttle = false): void {
+  const session = ui.settings.session;
+  if (session) session.change(key, apply, { throttle });
+  else apply();
+}
+
+/** The sections shown for a search, and the one whose settings are shown. */
+export function visibleSections(
+  ui: ChartUi,
+  category: string,
+  query: string,
+): { sections: readonly ResolvedSettingsSection[]; active: ResolvedSettingsSection | null } {
+  const sections = query.trim() ? ui.settings.search(query) : ui.settings.list();
+  return { sections, active: sections.find((s) => s.id === category) ?? sections[0] ?? null };
+}
+
 export interface SettingsPanelProps {
   readonly ui: ChartUi;
   /** A built-in category or the id of a registered section (`ui.settings.register`). */
   readonly category: SettingsCategory | (string & {});
   readonly onCategory: (category: SettingsCategory | (string & {})) => void;
+  /** The settings search (default: none). */
+  readonly query?: string;
+  readonly onQuery?: (query: string) => void;
 }
 
-/** Registered sections with fields, merged by id (several packages may add to one category). */
-function extensionCategories(ui: ChartUi) {
-  const byId = new Map<string, { id: string; label: string; fields: SettingsField[] }>();
-  for (const section of ui.settings.sections()) {
-    let fields: readonly SettingsField[] = [];
-    try {
-      fields = section.fields();
-    } catch {
-      fields = [];
-    }
-    const entry = byId.get(section.id);
-    if (entry) entry.fields.push(...fields);
-    else
-      byId.set(section.id, {
-        id: section.id,
-        label: ui.translate(section.label),
-        fields: [...fields],
-      });
-  }
-  return [...byId.values()].filter(
-    (c) => c.fields.length && !(SETTINGS_CATEGORIES as readonly string[]).includes(c.id),
+/** The settings content (loaded lazily by `<ChartSettings>`). */
+export default function SettingsPanel({
+  ui,
+  category,
+  onCategory,
+  query = '',
+  onQuery,
+}: SettingsPanelProps) {
+  useUiVersion(ui);
+  usePreferences(ui);
+  const t = ui.i18n.t.bind(ui.i18n);
+  const id = useId();
+  const tabs = useRef<HTMLDivElement | null>(null);
+  const { sections, active } = visibleSections(ui, category, query);
+  const session = ui.settings.session;
+  // On narrow screens the sections scroll sideways: keep the chosen one in view.
+  const activeId = active?.id;
+  useEffect(() => {
+    tabs.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeId]);
+  const select = (index: number): void => {
+    const section = sections[index];
+    if (!section) return;
+    onCategory(section.id);
+    tabs.current?.querySelectorAll<HTMLElement>('[role="tab"]')[index]?.focus();
+  };
+  return (
+    <div className="mc-ui-dialog-body mc-ui-settings">
+      <div className="mc-ui-settings-side">
+        <input
+          className="mc-ui-field"
+          type="search"
+          aria-label={t('settings.search')}
+          placeholder={t('settings.searchPlaceholder')}
+          value={query}
+          onChange={(e) => onQuery?.(e.target.value)}
+        />
+        <div
+          ref={tabs}
+          className="mc-ui-tabs"
+          role="tablist"
+          aria-label={t('settings.sections')}
+          aria-orientation="vertical"
+          onKeyDown={(e) => {
+            const index = sections.findIndex((s) => s.id === active?.id);
+            const last = sections.length - 1;
+            const next =
+              e.key === 'ArrowDown'
+                ? index >= last
+                  ? 0
+                  : index + 1
+                : e.key === 'ArrowUp'
+                  ? index <= 0
+                    ? last
+                    : index - 1
+                  : e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? last
+                      : -1;
+            if (next < 0) return;
+            e.preventDefault();
+            select(next);
+          }}
+        >
+          {sections.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${s.id}`}
+              aria-controls={`${id}-panel`}
+              aria-selected={s.id === active?.id}
+              aria-describedby={ui.settings.sectionChanged(s.id) ? `${id}-changed` : undefined}
+              data-changed={ui.settings.sectionChanged(s.id) ? 'true' : undefined}
+              tabIndex={s.id === active?.id ? 0 : -1}
+              className="mc-ui-btn mc-ui-tab"
+              onClick={() => onCategory(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <span id={`${id}-changed`} hidden>
+          {t('settings.changed')}
+        </span>
+      </div>
+      <div
+        className="mc-ui-panel"
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={active ? `${id}-tab-${active.id}` : undefined}
+      >
+        {session && session.scopes.length > 1 ? <ScopeChoice ui={ui} session={session} /> : null}
+        {active ? (
+          <SectionFields ui={ui} section={active} query={query} />
+        ) : (
+          <p className="mc-ui-hint">{t('common.noResults')}</p>
+        )}
+      </div>
+    </div>
   );
 }
 
-/** The fields of a registered settings section. */
-function ExtensionFields({ ui, fields }: { ui: ChartUi; fields: readonly SettingsField[] }) {
+/** "This chart" or "Default for new charts". */
+function ScopeChoice({ ui, session }: { ui: ChartUi; session: SettingsSession }) {
+  const t = ui.i18n.t.bind(ui.i18n);
+  const name = useId();
   return (
     <>
-      {fields.map((field) => {
+      <div className="mc-ui-scope" role="radiogroup" aria-label={t('settings.scope')}>
+        <span className="mc-ui-row-label" aria-hidden="true">
+          {t('settings.scope')}
+        </span>
+        {session.scopes.map((scope) => (
+          <span key={scope} className="mc-ui-scope-option">
+            <input
+              type="radio"
+              className="mc-ui-radio"
+              id={`${name}-${scope}`}
+              name={name}
+              checked={session.scope === scope}
+              onChange={() => session.setScope(scope)}
+            />
+            <label htmlFor={`${name}-${scope}`}>{t(`settings.scope.${scope}`)}</label>
+          </span>
+        ))}
+      </div>
+      {session.scope === 'defaults' ? (
+        <p className="mc-ui-hint" role="note">
+          {t('settings.scope.defaultsHint')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The settings of one section, drawn by kind. */
+function SectionFields({
+  ui,
+  section,
+  query,
+}: {
+  ui: ChartUi;
+  section: ResolvedSettingsSection;
+  query: string;
+}) {
+  const t = ui.i18n.t.bind(ui.i18n);
+  const q = foldText(query.trim());
+  // Lists show only the matching entries, unless their section or own name matched.
+  const listFilter = (field: SettingsListField): string =>
+    !q || foldText(section.label).includes(q) || foldText(ui.translate(field.label)).includes(q)
+      ? ''
+      : query.trim();
+  const changedLabel = t('settings.changed');
+  return (
+    <>
+      {section.fields.map((field: ResolvedSettingsField) => {
+        const key = `${section.id}/${field.id}`;
         if (field.kind === 'heading')
           return (
-            <h3 key={field.id} className="mc-ui-h">
+            <h3 key={key} className="mc-ui-h">
               {ui.translate(field.label)}
             </h3>
           );
+        if (field.kind === 'list') {
+          const filter = listFilter(field);
+          if (field.list === 'header' || field.list === 'sidebar')
+            return <ToolbarList key={key} ui={ui} location={field.list} filter={filter} />;
+          if (field.list === 'contextMenu')
+            return <ContextMenuList key={key} ui={ui} filter={filter} />;
+          if (field.list === 'colorPresets')
+            return (
+              <ColorPresetList
+                key={key}
+                ui={ui}
+                filter={filter}
+                edit={(k, apply) => edit(ui, `${section.id}/${k}`, apply)}
+              />
+            );
+          return <ShortcutList key={key} ui={ui} filter={filter} />;
+        }
+        const changed = ui.settings.isChanged(field);
         const disabled = field.disabled?.() ?? false;
+        const description = field.description ? ui.translate(field.description) : undefined;
+        if (field.kind === 'color') {
+          const remember = (value: string): void => {
+            field.set(value);
+            ui.settings.rememberColor(value);
+          };
+          return (
+            <ColorField
+              key={key}
+              ui={ui}
+              label={ui.translate(field.label)}
+              value={field.value()}
+              disabled={disabled}
+              changed={changed}
+              changedLabel={changedLabel}
+              {...(description ? { description } : {})}
+              contrastWith={field.contrastWith?.() ?? null}
+              {...(field.minimumContrast ? { minimumContrast: field.minimumContrast } : {})}
+              onPreview={(value) => edit(ui, key, () => field.set(value), true)}
+              onCommit={(value) => edit(ui, key, () => remember(value))}
+            />
+          );
+        }
+        if (field.kind === 'number')
+          return (
+            <NumberField
+              key={key}
+              label={ui.translate(field.label)}
+              value={field.value()}
+              {...(field.min !== undefined ? { min: field.min } : {})}
+              {...(field.max !== undefined ? { max: field.max } : {})}
+              {...(field.step !== undefined ? { step: field.step } : {})}
+              slider={field.slider ?? false}
+              format={(n) => ui.i18n.formatNumber(n)}
+              disabled={disabled}
+              changed={changed}
+              changedLabel={changedLabel}
+              {...(description ? { description } : {})}
+              onPreview={(value) => edit(ui, key, () => field.set(value), true)}
+              onCommit={(value) => edit(ui, key, () => field.set(value))}
+            />
+          );
+        if (field.kind === 'text')
+          return (
+            <TextField
+              key={key}
+              label={ui.translate(field.label)}
+              value={field.value()}
+              {...(field.maxLength !== undefined ? { maxLength: field.maxLength } : {})}
+              multiline={field.multiline ?? false}
+              disabled={disabled}
+              changed={changed}
+              changedLabel={changedLabel}
+              {...(description ? { description } : {})}
+              onCommit={(value) => edit(ui, key, () => field.set(value))}
+            />
+          );
         if (field.kind === 'toggle')
           return (
             <Toggle
-              key={field.id}
+              key={key}
               label={ui.translate(field.label)}
               checked={field.value()}
               disabled={disabled}
-              onChange={(value) => field.set(value)}
+              changed={changed}
+              changedLabel={changedLabel}
+              {...(description ? { description } : {})}
+              onChange={(value) => edit(ui, key, () => field.set(value))}
             />
           );
         return (
           <Choice
-            key={field.id}
+            key={key}
             label={ui.translate(field.label)}
             value={field.value()}
+            disabled={disabled}
+            changed={changed}
+            changedLabel={changedLabel}
+            {...(description ? { description } : {})}
             options={field
               .options()
               .map((o) => [o.value, ui.translate(o.label, o.labelValues)] as const)}
-            onChange={(value) => field.set(value)}
+            onChange={(value) => edit(ui, key, () => field.set(value))}
           />
         );
       })}
@@ -142,248 +361,9 @@ function ExtensionFields({ ui, fields }: { ui: ChartUi; fields: readonly Setting
   );
 }
 
-/** The settings content (loaded lazily by `<ChartSettings>`). */
-export default function SettingsPanel({ ui, category, onCategory }: SettingsPanelProps) {
-  useUiVersion(ui);
-  const prefs = usePreferences(ui)!;
-  const t = ui.i18n.t.bind(ui.i18n);
-  const tabsId = useId();
-  const tabs = useRef<HTMLDivElement | null>(null);
-  const extra = extensionCategories(ui);
-  const categories: readonly string[] = [...SETTINGS_CATEGORIES, ...extra.map((c) => c.id)];
-  const extraCategory = extra.find((c) => c.id === category);
-  const labels: Record<string, string> = {
-    general: t('settings.general'),
-    appearance: t('settings.appearance'),
-    legend: t('settings.legend'),
-    header: t('settings.header'),
-    sidebar: t('settings.sidebar'),
-    contextMenu: t('settings.contextMenu'),
-    language: t('settings.language'),
-    shortcuts: t('settings.shortcuts'),
-    ...Object.fromEntries(extra.map((c) => [c.id, c.label])),
-  };
-  const vertical =
-    ui.direction === 'rtl'
-      ? { next: 'ArrowDown', prev: 'ArrowUp' }
-      : { next: 'ArrowDown', prev: 'ArrowUp' };
-  return (
-    <div className="mc-ui-dialog-body">
-      <div
-        ref={tabs}
-        className="mc-ui-tabs"
-        role="tablist"
-        aria-orientation="vertical"
-        onKeyDown={(e) => {
-          const index = categories.indexOf(category);
-          let next = -1;
-          if (e.key === vertical.next) next = (index + 1) % categories.length;
-          if (e.key === vertical.prev) next = (index - 1 + categories.length) % categories.length;
-          if (next < 0) return;
-          e.preventDefault();
-          onCategory(categories[next]!);
-          tabs.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
-        }}
-      >
-        {categories.map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="tab"
-            id={`${tabsId}-tab-${c}`}
-            aria-controls={`${tabsId}-panel`}
-            aria-selected={c === category}
-            tabIndex={c === category ? 0 : -1}
-            className="mc-ui-btn mc-ui-tab"
-            onClick={() => onCategory(c)}
-          >
-            {labels[c]}
-          </button>
-        ))}
-      </div>
-      <div
-        className="mc-ui-panel"
-        role="tabpanel"
-        id={`${tabsId}-panel`}
-        aria-labelledby={`${tabsId}-tab-${category}`}
-      >
-        {category === 'general' ? (
-          <>
-            <Toggle
-              label={t('settings.showHeader')}
-              checked={prefs.header.visible}
-              onChange={(visible) => ui.preferences.update({ header: { visible } })}
-            />
-            <Choice
-              label={t('settings.density')}
-              value={prefs.density}
-              options={[
-                ['comfortable', t('density.comfortable')],
-                ['compact', t('density.compact')],
-              ]}
-              onChange={(density) =>
-                ui.preferences.update({ density: density as 'compact' | 'comfortable' })
-              }
-            />
-            <Choice
-              label={t('settings.sidebarMode')}
-              value={prefs.sidebar.mode}
-              options={(['expanded', 'collapsed', 'floating', 'hidden'] as const).map((m) => [
-                m,
-                t(`sidebarMode.${m}`),
-              ])}
-              onChange={(mode) => ui.preferences.update({ sidebar: { mode: mode as 'expanded' } })}
-            />
-          </>
-        ) : null}
-        {category === 'appearance' ? (
-          <>
-            <Choice
-              label={t('settings.theme')}
-              value={prefs.theme ?? (ui.chart.theme().name === 'dark' ? 'dark' : 'light')}
-              options={[
-                ['dark', t('theme.dark')],
-                ['light', t('theme.light')],
-              ]}
-              onChange={(theme) => ui.preferences.update({ theme })}
-            />
-            <Choice
-              label={t('settings.crosshair')}
-              value={ui.chart.options().crosshair.mode}
-              options={(['normal', 'magnet', 'hidden'] as const).map((m) => [
-                m,
-                t(`crosshair.${m}`),
-              ])}
-              onChange={(mode) => ui.chart.applyOptions({ crosshair: { mode: mode as 'normal' } })}
-            />
-            <Choice
-              label={t('settings.density')}
-              value={prefs.density}
-              options={[
-                ['comfortable', t('density.comfortable')],
-                ['compact', t('density.compact')],
-              ]}
-              onChange={(density) => ui.preferences.update({ density: density as 'compact' })}
-            />
-          </>
-        ) : null}
-        {category === 'legend' ? (
-          <>
-            <h3 className="mc-ui-h">{t('settings.legendSection')}</h3>
-            <Toggle
-              label={t('legend.show')}
-              checked={prefs.legend.visible}
-              onChange={(visible) => ui.preferences.update({ legend: { visible } })}
-            />
-            {LEGEND_FIELDS.map((field) => (
-              <Toggle
-                key={field}
-                label={t(`legend.field.${field}`)}
-                checked={prefs.legend.fields[field]}
-                disabled={!prefs.legend.visible}
-                onChange={(on) => ui.preferences.update({ legend: { fields: { [field]: on } } })}
-              />
-            ))}
-            <h3 className="mc-ui-h">{t('settings.markersSection')}</h3>
-            {MARKER_FIELDS.map((field) => (
-              <Toggle
-                key={field}
-                label={t(`markers.field.${field}`)}
-                checked={prefs.markers[field]}
-                onChange={(on) => ui.preferences.update({ markers: { [field]: on } })}
-              />
-            ))}
-          </>
-        ) : null}
-        {category === 'header' ? <ToolbarList ui={ui} location="header" /> : null}
-        {category === 'sidebar' ? (
-          <>
-            <Choice
-              label={t('settings.sidebarPosition')}
-              value={prefs.sidebar.position}
-              options={[
-                ['start', t('position.start')],
-                ['end', t('position.end')],
-              ]}
-              onChange={(position) =>
-                ui.preferences.update({ sidebar: { position: position as 'start' | 'end' } })
-              }
-            />
-            <Choice
-              label={t('settings.sidebarMode')}
-              value={prefs.sidebar.mode}
-              options={(['expanded', 'collapsed', 'floating', 'hidden'] as const).map((m) => [
-                m,
-                t(`sidebarMode.${m}`),
-              ])}
-              onChange={(mode) => ui.preferences.update({ sidebar: { mode: mode as 'expanded' } })}
-            />
-            <ToolbarList ui={ui} location="sidebar" />
-          </>
-        ) : null}
-        {category === 'contextMenu' ? <ContextMenuList ui={ui} /> : null}
-        {category === 'language' ? (
-          <>
-            <Choice
-              label={t('language.label')}
-              value={prefs.locale ?? ''}
-              options={[
-                ['', t('language.auto')] as const,
-                ...ui.i18n.locales().map((l) => [l.code, `${l.name} (${l.englishName})`] as const),
-              ]}
-              onChange={(locale) => {
-                if (!locale) {
-                  ui.i18n.setLocale('auto');
-                  ui.preferences.update({ locale: ui.i18n.locale });
-                } else ui.preferences.update({ locale });
-              }}
-            />
-            <Choice
-              label={t('direction.label')}
-              value={prefs.direction}
-              options={[
-                ['auto', t('direction.auto')],
-                ['ltr', t('direction.ltr')],
-                ['rtl', t('direction.rtl')],
-              ]}
-              onChange={(direction) => ui.preferences.update({ direction: direction as 'auto' })}
-            />
-            <Toggle
-              label={t('numbers.localDigits')}
-              checked={prefs.localDigits}
-              onChange={(localDigits) => ui.preferences.update({ localDigits })}
-            />
-            <Choice
-              label={t('calendar.label')}
-              value={prefs.calendar}
-              options={(['gregory', 'persian', 'islamic-umalqura', 'islamic-civil'] as const).map(
-                (c) => [c, t(`calendar.${c}`)] as const,
-              )}
-              onChange={(calendar) =>
-                ui.preferences.update({ calendar: calendar as typeof prefs.calendar })
-              }
-            />
-            <Choice
-              label={t('session.timeZone')}
-              value={prefs.sessionTimeZone}
-              options={(['exchange', 'chart', 'local', 'application'] as const)
-                // "Application" only when the application gave a time zone.
-                .filter((c) => c !== 'application' || ui.applicationTimeZone !== null)
-                .map((c) => [c, t(`session.timeZone.${c}`)] as const)}
-              onChange={(sessionTimeZone) =>
-                ui.preferences.update({
-                  sessionTimeZone: sessionTimeZone as
-                    'exchange' | 'chart' | 'local' | 'application',
-                })
-              }
-            />
-          </>
-        ) : null}
-        {category === 'shortcuts' ? <ShortcutList ui={ui} /> : null}
-        {extraCategory ? <ExtensionFields ui={ui} fields={extraCategory.fields} /> : null}
-      </div>
-    </div>
-  );
+/** The mark of a setting that differs from its default (a dot, named for screen readers). */
+function ChangedMark({ label }: { label: string }) {
+  return <span className="mc-ui-changed" role="img" aria-label={label} title={label} />;
 }
 
 function Toggle({
@@ -391,23 +371,37 @@ function Toggle({
   checked,
   onChange,
   disabled,
+  changed = false,
+  changedLabel = '',
+  description,
 }: {
   label: string;
   checked: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
+  changed?: boolean;
+  changedLabel?: string;
+  description?: string;
 }) {
   const id = useId();
   return (
-    <div className="mc-ui-row">
+    <div className="mc-ui-row" data-changed={changed ? 'true' : undefined}>
       <input
         id={id}
         type="checkbox"
+        className="mc-ui-check"
         checked={checked}
         disabled={disabled}
+        aria-describedby={description ? `${id}-d` : undefined}
         onChange={(e) => onChange(e.target.checked)}
       />
       <label htmlFor={id}>{label}</label>
+      {changed ? <ChangedMark label={changedLabel} /> : null}
+      {description ? (
+        <p id={`${id}-d`} className="mc-ui-hint mc-ui-row-hint">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -417,20 +411,31 @@ function Choice({
   value,
   options,
   onChange,
+  disabled,
+  changed = false,
+  changedLabel = '',
+  description,
 }: {
   label: string;
   value: string;
   options: readonly (readonly [string, string])[];
   onChange: (value: string) => void;
+  disabled?: boolean;
+  changed?: boolean;
+  changedLabel?: string;
+  description?: string;
 }) {
   const id = useId();
   return (
-    <div className="mc-ui-row">
+    <div className="mc-ui-row" data-changed={changed ? 'true' : undefined}>
       <label htmlFor={id}>{label}</label>
+      {changed ? <ChangedMark label={changedLabel} /> : null}
       <select
         id={id}
         className="mc-ui-field"
         value={value}
+        disabled={disabled}
+        aria-describedby={description ? `${id}-d` : undefined}
         onChange={(e) => onChange(e.target.value)}
       >
         {options.map(([v, l]) => (
@@ -439,20 +444,41 @@ function Choice({
           </option>
         ))}
       </select>
+      {description ? (
+        <p id={`${id}-d`} className="mc-ui-hint mc-ui-row-hint">
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }
 
+const matches = (filter: string) => {
+  const q = foldText(filter);
+  return (label: string): boolean => !q || foldText(label).includes(q);
+};
+
 /** Header or sidebar actions: visibility, order (buttons and drag and drop), section and location. */
-function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation }) {
+function ToolbarList({
+  ui,
+  location,
+  filter,
+}: {
+  ui: ChartUi;
+  location: ToolbarLocation;
+  filter: string;
+}) {
   const t = ui.i18n.t.bind(ui.i18n);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const shown = matches(filter);
   const items = ui.placements().filter((i) => i.location === location);
   const sections: readonly (HeaderSection | null)[] =
     location === 'header' ? ['left', 'center', 'right'] : [null];
+  const key = `${location}/list`;
   const row = (item: ToolbarItem, list: readonly ToolbarItem[], index: number) => {
     const label = ui.label(item.action) || item.action.id;
+    if (!shown(label)) return null;
     return (
       <li
         key={item.action.id}
@@ -479,14 +505,19 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
           setDragging(null);
           setOver(null);
           if (id && id !== item.action.id)
-            ui.moveAction(id, { location, section: item.section, index });
+            edit(ui, key, () => ui.moveAction(id, { location, section: item.section, index }));
         }}
       >
         <input
           type="checkbox"
+          className="mc-ui-check"
           aria-label={`${t('settings.visible')}: ${label}`}
           checked={item.visible}
-          onChange={(e) => ui.setActionVisible(item.action.id, e.target.checked)}
+          onChange={(e) =>
+            edit(ui, `${key}/${item.action.id}`, () =>
+              ui.setActionVisible(item.action.id, e.target.checked),
+            )
+          }
         />
         <Icon name={item.action.icon} direction={ui.direction} />
         <span className="mc-ui-menu-label">{label}</span>
@@ -496,10 +527,12 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
             aria-label={`${t('settings.location')}: ${label}`}
             value={item.section}
             onChange={(e) =>
-              ui.moveAction(item.action.id, {
-                location: 'header',
-                section: e.target.value as HeaderSection,
-              })
+              edit(ui, key, () =>
+                ui.moveAction(item.action.id, {
+                  location: 'header',
+                  section: e.target.value as HeaderSection,
+                }),
+              )
             }
           >
             <option value="left">{t('settings.section.left')}</option>
@@ -513,7 +546,9 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
             aria-label={`${t('settings.location')}: ${label}`}
             value={item.location}
             onChange={(e) =>
-              ui.moveAction(item.action.id, { location: e.target.value as ToolbarLocation })
+              edit(ui, key, () =>
+                ui.moveAction(item.action.id, { location: e.target.value as ToolbarLocation }),
+              )
             }
           >
             {item.movable.map((l) => (
@@ -528,7 +563,7 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
           className="mc-ui-btn"
           aria-label={`${t('settings.moveUp')}: ${label}`}
           disabled={index === 0}
-          onClick={() => ui.shiftAction(item.action.id, -1)}
+          onClick={() => edit(ui, key, () => ui.shiftAction(item.action.id, -1))}
         >
           ↑
         </button>
@@ -537,7 +572,7 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
           className="mc-ui-btn"
           aria-label={`${t('settings.moveDown')}: ${label}`}
           disabled={index === list.length - 1}
-          onClick={() => ui.shiftAction(item.action.id, 1)}
+          onClick={() => edit(ui, key, () => ui.shiftAction(item.action.id, 1))}
         >
           ↓
         </button>
@@ -546,14 +581,15 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
   };
   return (
     <>
-      <p className="mc-ui-hint">{t('settings.dragHint')}</p>
+      {filter ? null : <p className="mc-ui-hint">{t('settings.dragHint')}</p>}
       {sections.map((section) => {
         const list = section ? items.filter((i) => i.section === section) : items;
-        if (!list.length) return null;
+        const rows = list.map((item, i) => row(item, list, i)).filter((r) => r !== null);
+        if (!rows.length) return null;
         return (
           <section key={section ?? 'all'}>
             {section ? <h3 className="mc-ui-h">{t(`settings.section.${section}`)}</h3> : null}
-            <ul className="mc-ui-list">{list.map((item, i) => row(item, list, i))}</ul>
+            <ul className="mc-ui-list">{rows}</ul>
           </section>
         );
       })}
@@ -561,44 +597,80 @@ function ToolbarList({ ui, location }: { ui: ChartUi; location: ToolbarLocation 
   );
 }
 
-function ContextMenuList({ ui }: { ui: ChartUi }) {
+function ContextMenuList({ ui, filter }: { ui: ChartUi; filter: string }) {
   const t = ui.i18n.t.bind(ui.i18n);
   const prefs = ui.preferences.get();
-  const seen = new Set<string>();
+  const shown = matches(filter);
+  const id = useId();
+  const groups = contextMenuGroups(ui);
+  /** Ticking an entry the user hid from every menu (older preferences) shows it here only. */
+  const setShown = (kind: ContextTargetKind, actionId: string, visible: boolean) => {
+    if (!visible) {
+      ui.contextMenu.setHidden(actionId, true, kind);
+      return;
+    }
+    if (prefs.contextMenu.hidden.includes(actionId)) {
+      ui.contextMenu.setHidden(actionId, false);
+      for (const group of groups)
+        if (group.kind !== kind && group.actions.some((a) => a.action.id === actionId))
+          ui.contextMenu.setHidden(actionId, true, group.kind);
+    }
+    ui.contextMenu.setHidden(actionId, false, kind);
+  };
   return (
     <>
       <p className="mc-ui-hint">{t('settings.contextMenuHint')}</p>
-      {TARGET_ORDER.map((kind) => {
-        const actions = ui.contextMenu
-          .getActions(kind)
-          .filter(
-            (a) => !seen.has(a.id) && !a.requires?.some((r) => ui.capabilities[r] === undefined),
-          );
-        actions.forEach((a) => seen.add(a.id));
+      {groups.map((group) => {
+        const actions = group.actions.filter((a) => shown(a.label) || shown(group.label));
         if (!actions.length) return null;
+        const last = group.actions.length - 1;
         return (
-          <section key={kind}>
-            <h3 className="mc-ui-h">{ui.translate(TARGET_LABELS[kind])}</h3>
+          <section key={group.kind}>
+            <h3 className="mc-ui-h">{group.label}</h3>
             <ul className="mc-ui-list">
-              {actions.map((action) => {
-                const label =
-                  typeof action.label === 'function'
-                    ? action.description
-                      ? ui.translate(action.description, { value: '…', price: '…' })
-                      : action.id
-                    : ui.translate(action.label, { value: '…', price: '…', count: 1, index: 1 });
+              {actions.map(({ action, label }) => {
+                const index = group.actions.findIndex((a) => a.action.id === action.id);
+                const key = `contextMenu/${group.kind}`;
+                const inputId = `${id}-${group.kind}-${action.id}`;
                 return (
                   <li key={action.id} className="mc-ui-list-item">
                     <input
                       type="checkbox"
-                      id={`cm-${action.id}`}
-                      checked={!prefs.contextMenu.hidden.includes(action.id)}
-                      onChange={(e) => ui.contextMenu.setHidden(action.id, !e.target.checked)}
+                      className="mc-ui-check"
+                      id={inputId}
+                      checked={!ui.contextMenu.isHidden(action.id, group.kind)}
+                      onChange={(e) =>
+                        edit(ui, `${key}/${action.id}`, () =>
+                          setShown(group.kind, action.id, e.target.checked),
+                        )
+                      }
                     />
                     <Icon name={action.icon} direction={ui.direction} />
-                    <label className="mc-ui-menu-label" htmlFor={`cm-${action.id}`}>
+                    <label className="mc-ui-menu-label" htmlFor={inputId}>
                       {label}
                     </label>
+                    <button
+                      type="button"
+                      className="mc-ui-btn"
+                      aria-label={`${t('settings.moveUp')}: ${label}`}
+                      disabled={index <= 0}
+                      onClick={() =>
+                        edit(ui, key, () => ui.contextMenu.moveEntry(group.kind, action.id, -1))
+                      }
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="mc-ui-btn"
+                      aria-label={`${t('settings.moveDown')}: ${label}`}
+                      disabled={index >= last}
+                      onClick={() =>
+                        edit(ui, key, () => ui.contextMenu.moveEntry(group.kind, action.id, 1))
+                      }
+                    >
+                      ↓
+                    </button>
                   </li>
                 );
               })}
@@ -610,99 +682,95 @@ function ContextMenuList({ ui }: { ui: ChartUi }) {
   );
 }
 
-function ShortcutList({ ui }: { ui: ChartUi }) {
+function ShortcutList({ ui, filter }: { ui: ChartUi; filter: string }) {
   const t = ui.i18n.t.bind(ui.i18n);
   const [recording, setRecording] = useState<string | null>(null);
-  const [filter, setFilter] = useState('');
-  // Price actions need a price: they are listed (with a sample price) when their shortcuts are switched on.
-  const priceActions = ui.priceActions;
-  const sample = priceActions?.options.shortcuts ? priceActions.sample() : null;
-  const contextOf = (a: UiAction) =>
-    a.priceAction ? (sample ? ui.context(null, 'shortcut', sample) : null) : ui.context();
-  const actions = ui.actions
-    .list()
-    .map((a) => ({ action: a, context: a.run ? contextOf(a) : null }))
-    .filter(
-      (e): e is { action: UiAction; context: ActionContext } =>
-        e.context !== null && ui.isAvailable(e.action, e.context),
-    )
-    .map(({ action, context }) => ({ action, label: ui.label(action, context) || action.id }))
-    .filter(
-      ({ label }) => !filter || label.toLocaleLowerCase().includes(filter.toLocaleLowerCase()),
-    )
-    .sort((a, b) => Number(!ui.rawShortcut(a.action)) - Number(!ui.rawShortcut(b.action)));
+  const shown = matches(filter);
+  const rows = shortcutRows(ui).filter(({ label }) => shown(label));
   const shortcuts = ui.preferences.get().shortcuts;
   return (
-    <>
-      <input
-        className="mc-ui-field"
-        type="search"
-        aria-label={t('common.search')}
-        placeholder={t('common.searchActions')}
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      />
-      <ul className="mc-ui-list">
-        {actions.map(({ action, label }) => {
-          const raw = ui.rawShortcut(action);
-          return (
-            <li key={action.id} className="mc-ui-list-item">
-              <span className="mc-ui-menu-label">{label}</span>
+    <ul className="mc-ui-list">
+      {rows.map(({ action, label }) => {
+        const raw = ui.rawShortcut(action);
+        return (
+          <li key={action.id} className="mc-ui-list-item">
+            <span className="mc-ui-menu-label">{label}</span>
+            <button
+              type="button"
+              className="mc-ui-btn mc-ui-kbd"
+              aria-label={`${t('settings.shortcut')}: ${label}`}
+              aria-pressed={recording === action.id}
+              onClick={() => setRecording(recording === action.id ? null : action.id)}
+              onKeyDown={(e) => {
+                if (recording !== action.id) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.key === 'Escape') {
+                  setRecording(null);
+                  return;
+                }
+                const combo = comboOf(e);
+                if (!combo) return;
+                edit(ui, `shortcuts/${action.id}`, () =>
+                  ui.preferences.update({ shortcuts: { ...shortcuts, [action.id]: combo } }),
+                );
+                setRecording(null);
+              }}
+            >
+              {recording === action.id ? '…' : raw ? formatShortcut(raw) : t('settings.noShortcut')}
+            </button>
+            {action.id in shortcuts ? (
               <button
                 type="button"
-                className="mc-ui-btn mc-ui-kbd"
-                aria-label={`${t('settings.shortcut')}: ${label}`}
-                aria-pressed={recording === action.id}
-                onClick={() => setRecording(recording === action.id ? null : action.id)}
-                onKeyDown={(e) => {
-                  if (recording !== action.id) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (e.key === 'Escape') {
-                    setRecording(null);
-                    return;
-                  }
-                  const combo = comboOf(e);
-                  if (!combo) return;
-                  ui.preferences.update({ shortcuts: { ...shortcuts, [action.id]: combo } });
-                  setRecording(null);
+                className="mc-ui-btn"
+                aria-label={`${t('common.reset')}: ${label}`}
+                onClick={() => {
+                  const { [action.id]: _removed, ...next } = shortcuts;
+                  edit(ui, `shortcuts/${action.id}`, () =>
+                    ui.preferences.update({ shortcuts: next }),
+                  );
                 }}
               >
-                {recording === action.id
-                  ? '…'
-                  : raw
-                    ? formatShortcut(raw)
-                    : t('settings.noShortcut')}
+                <Icon name="reset" />
               </button>
-              {action.id in shortcuts ? (
-                <button
-                  type="button"
-                  className="mc-ui-btn"
-                  aria-label={`${t('common.reset')}: ${label}`}
-                  onClick={() => {
-                    const { [action.id]: _removed, ...next } = shortcuts;
-                    ui.preferences.update({ shortcuts: next });
-                  }}
-                >
-                  <Icon name="reset" />
-                </button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-/** Footer actions: restore defaults, export and import preferences, save status. */
-export function SettingsFooter({ ui }: { ui: ChartUi }) {
+export interface SettingsFooterProps {
+  readonly ui: ChartUi;
+  /** The section shown (for "Reset this section"). */
+  readonly category?: string;
+  readonly query?: string;
+  /** OK: keep the changes. Without it the footer has no OK and Cancel buttons. */
+  readonly onOk?: () => void;
+  readonly onCancel?: () => void;
+}
+
+/**
+ * Footer actions: restore defaults, reset this section, export and import, save status, undo and redo,
+ * Cancel and OK.
+ */
+export function SettingsFooter({
+  ui,
+  category = '',
+  query = '',
+  onOk,
+  onCancel,
+}: SettingsFooterProps) {
   const t = ui.i18n.t.bind(ui.i18n);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
+  useUiVersion(ui);
   usePreferences(ui);
   const status = ui.preferences.status;
+  const session = ui.settings.session;
+  const { active } = visibleSections(ui, category, query);
   return (
     <>
       {confirming ? (
@@ -715,7 +783,8 @@ export function SettingsFooter({ ui }: { ui: ChartUi }) {
             type="button"
             className="mc-ui-btn mc-ui-primary"
             onClick={() => {
-              ui.preferences.reset();
+              if (session) session.restoreDefaults();
+              else ui.preferences.reset();
               setConfirming(false);
             }}
           >
@@ -728,6 +797,18 @@ export function SettingsFooter({ ui }: { ui: ChartUi }) {
           {t('settings.restoreDefaults')}
         </button>
       )}
+      <button
+        type="button"
+        className="mc-ui-btn"
+        disabled={!active || !ui.settings.sectionChanged(active.id)}
+        onClick={() => {
+          if (!active) return;
+          if (session) session.resetSection(active.id);
+          else ui.settings.resetSection(active.id);
+        }}
+      >
+        {t('settings.resetSection')}
+      </button>
       <button
         type="button"
         className="mc-ui-btn"
@@ -756,7 +837,8 @@ export function SettingsFooter({ ui }: { ui: ChartUi }) {
           e.target.value = '';
           if (!chosen) return;
           try {
-            ui.preferences.importJson(await chosen.text());
+            const text = await readFileText(chosen);
+            edit(ui, 'import', () => ui.preferences.importJson(text));
             setMessage(t('settings.imported'));
           } catch (error) {
             setMessage(
@@ -777,6 +859,44 @@ export function SettingsFooter({ ui }: { ui: ChartUi }) {
                 ? t('settings.notSaved')
                 : '')}
       </span>
+      {session ? (
+        <span className="mc-ui-foot-group">
+          <button
+            type="button"
+            className="mc-ui-btn"
+            aria-label={t('settings.undo')}
+            title={t('settings.undo')}
+            disabled={!session.canUndo}
+            onClick={() => session.undo()}
+          >
+            <Icon name="undo" direction={ui.direction} />
+          </button>
+          <button
+            type="button"
+            className="mc-ui-btn"
+            aria-label={t('settings.redo')}
+            title={t('settings.redo')}
+            disabled={!session.canRedo}
+            onClick={() => session.redo()}
+          >
+            <Icon name="redo" direction={ui.direction} />
+          </button>
+        </span>
+      ) : null}
+      {onCancel || onOk ? (
+        <span className="mc-ui-foot-group">
+          {onCancel ? (
+            <button type="button" className="mc-ui-btn" onClick={onCancel}>
+              {t('common.cancel')}
+            </button>
+          ) : null}
+          {onOk ? (
+            <button type="button" className="mc-ui-btn mc-ui-primary" onClick={onOk}>
+              {t('common.ok')}
+            </button>
+          ) : null}
+        </span>
+      ) : null}
     </>
   );
 }

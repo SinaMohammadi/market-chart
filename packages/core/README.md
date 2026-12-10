@@ -53,6 +53,23 @@ chart.priceScale('right').applyOptions({ mode: 'percentage' });
 chart.addSeries('line', { rebase: true, title: 'SYN:ETHUSD' }).setData(ethCloses);
 ```
 
+`layout.priceScaleSide: 'left'` swaps the two price scales: the main (`'right'`) scale and its labels are drawn on
+the left and the `'left'` scale on the right; `'both'` draws the main scale and its labels on both sides (a pane
+with series on the `'left'` scale keeps that one on the left). Scale ids, series and `priceScale(id)` stay the
+same; context-menu events give both the `side` that was clicked and the `priceScaleId` drawn there.
+
+A series with `countdownVisible: true` shows the time left until its last bar closes under its last-price label
+(`mm:ss`, or `h:mm:ss`, in the chart's digits). The bar length is the most common distance between bars, or
+`countdownInterval` in milliseconds. The chart redraws once a second only while a countdown is shown, and shows
+nothing once the bar has closed.
+
+Series in a pane are drawn in order, the first at the back. `chart.paneSeries(pane)` lists them and
+`chart.moveSeries(series, index)` moves one within its pane (the index is clamped; nothing is redrawn when the
+series is already there). `chart.lockCrosshairTime(time)` keeps the vertical crosshair line on the bar nearest
+`time` while the horizontal line still follows the pointer, and the crosshair events report that bar;
+`lockCrosshairTime(null)` releases it and `lockedCrosshairTime()` reads it. A time that is not a finite number
+is refused.
+
 Pane separators can be dragged to resize panes (`paneResize` event). With focus, the chart accepts ←/→, ↑/↓, +/−,
 Home/End and Esc. On touch devices, a long press shows the crosshair.
 
@@ -63,6 +80,8 @@ chart.setLocale('fa-IR');   // axis dates and numbers (Gregorian calendar, local
 chart.setDirection('rtl');  // canvas text direction; price-line titles start at the right edge
 chart.applyOptions({ localization: { localizeNumbers: true } }); // Persian/Arabic digits on the axes
 chart.applyOptions({ localization: { calendar: 'persian' } }); // Solar Hijri dates; also islamic-umalqura, islamic-civil
+chart.applyOptions({ localization: { hourCycle: 'h12' } }); // 12-hour clock with AM/PM; default 'h23' (24-hour)
+chart.applyOptions({ localization: { dateFormat: 'ymd' } }); // also 'default', 'text', 'dmy', 'mdy'
 chart.on('localeChange', ({ locale }) => …);
 
 chart.on('contextMenu', (e) => {
@@ -74,6 +93,12 @@ chart.on('contextMenu', (e) => {
 
 The engine only reports what was clicked. The browser menu is suppressed while there are `contextMenu`
 listeners. Menus and toolbars are provided by `@market-chart/ui`.
+
+`dateFormat` sets the date in the crosshair's time label and on day ticks: `'default'` is the language's short
+date with the weekday (as before), `'text'` the same without the weekday, and `'ymd'`, `'dmy'` and `'mdy'` are
+numbers in that order (`2024-01-31`, `31/01/2024`, `01/31/2024`), in the chart's calendar and digits.
+`createDateFormat(locale, format, { timeZone, calendar, numberingSystem })` gives the same formatter for your own
+labels.
 
 ## Trading sessions and time zones
 
@@ -122,6 +147,47 @@ indicators) share the time-axis mapping, so adding them costs no merge. Benchmar
 
 `candlestick`, `bar`, `line` (simple/step), `area`, `baseline`, `histogram`. Options and data are typed
 per type: `chart.addSeries('line', …)` returns `SeriesApi<'line'>`.
+
+Candles can hide their body (`bodyVisible: false`, leaving the outline and wicks), and candles and bars
+can take their colour from the previous close instead of their own open (`colorByPreviousClose: true`).
+Both are off by default.
+
+A second layer of options sits above the application's: `series.setStyleOverrides({ upColor: '#2a7fff' })`
+puts it on top of whatever `addSeries` and `applyOptions` set, and `setStyleOverrides(null)` takes it away
+again, so the series is back to the application's options. Options left out of the overrides still follow
+the theme. `series.styleOverrides()` returns the layer. Setting the same overrides again does not redraw.
+`@market-chart/ui` keeps the user's series style there, so it never overwrites what the application set.
+
+## Background, border and watermark
+
+`layout.backgroundGradient: { top, bottom }` fills the chart with a gradient from top to bottom instead of
+`theme.background`. `layout.border: { visible, color, width }` draws a line around the whole chart, axes
+included (`color: null` uses the theme's `borderColor`, width 1 to 10). `watermark: { visible, text, color,
+fontSize, horzAlign, vertAlign }` writes large faint text behind the first pane's series: up to three lines
+split at `\n`, each cleaned with `safeText`, at most `MAX_WATERMARK_LENGTH` (300) characters; with
+`color: null` it is the theme's text colour, faint. `start` and `end` follow the chart's direction. All three
+are off by default.
+
+Like a series, the chart has a second layer of options on top of the application's:
+
+```ts
+chart.setStyleOverrides({
+  theme: { background: '#101820', gridColor: 'rgba(255, 255, 255, 0.06)' },
+  layout: { backgroundGradient: { top: '#101820', bottom: '#1d2a52' }, border: { visible: true } },
+  watermark: { visible: true, text: 'BTCUSDT\n1h' },
+});
+chart.styleOverrides(); // the layer
+chart.setStyleOverrides(null); // back to the application's options
+```
+
+Only the look can be overridden: the canvas colours of the theme (`CANVAS_THEME_KEYS`), the font size,
+gradient, border, grid and crosshair lines, pane separators, watermark, price scale margins and the right
+offset, and the display settings: `layout.priceScaleSide`, `rightPriceScale.visible` / `leftPriceScale.visible`, `localization.timeZone` / `hourCycle` / `dateFormat`
+and `timeScale.calendar` / `sessionBreaks` / `closedShading`. Anything else is refused with an error (an
+unknown time zone too; `isTimeZone(zone)` checks one), and colours are checked as everywhere else. `options()` and
+`theme()` return the result; `applyOptions` and `setTheme` change the layer underneath, and theme colours
+left out of the overrides follow `setTheme`. Setting the same overrides again does not redraw.
+`@market-chart/ui` keeps the user's canvas, scale and time settings there.
 
 ## Plugins
 

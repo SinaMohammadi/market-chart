@@ -2,6 +2,7 @@ import type { UiActionDefinition } from '../types.js';
 import { chartActions } from './chart.js';
 import { axisActions, drawingActions, indicatorActions, pointActions } from './targets.js';
 import { headerActions, sidebarActions } from './toolbar.js';
+import { crosshairActions, legendActions, paneActions, seriesActions } from './objects.js';
 
 export { toolAction } from './toolbar.js';
 
@@ -13,6 +14,10 @@ export function builtInActions(): UiActionDefinition[] {
     ...drawingActions(),
     ...indicatorActions(),
     ...axisActions(),
+    ...seriesActions(),
+    ...crosshairActions(),
+    ...paneActions(),
+    ...legendActions(),
     ...headerActions(),
     ...sidebarActions(),
   ];

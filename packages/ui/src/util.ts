@@ -163,6 +163,17 @@ export function safeFileName(name: string): string {
 }
 
 /** Saves a file through the application's handler or a temporary download link. The name is sanitised. */
+/** The text of a file the user picked (with a fallback for browsers without `Blob.text()`). */
+export function readFileText(file: Blob): Promise<string> {
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error ?? new Error('the file could not be read'));
+    reader.readAsText(file);
+  });
+}
+
 export function downloadFile(name: string, blob: Blob, capabilities: ChartUiCapabilities): void {
   name = safeFileName(name);
   if (capabilities.download) {

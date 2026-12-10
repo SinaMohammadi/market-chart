@@ -2,7 +2,7 @@ import { CalendarDates } from '../time/calendar.js';
 import { sessionMarks } from './session-marks.js';
 import type { TradingSession } from '../time/session.js';
 import { EventEmitter } from '../events/emitter.js';
-import { Timeline } from '../model/timeline.js';
+import { Timeline, commonStep } from '../model/timeline.js';
 import type {
   LogicalRange,
   SeriesColumnsInput,
@@ -19,8 +19,13 @@ import type {
   InteractionOptions,
 } from '../options/chart-options.js';
 import { defaultChartOptions } from '../options/chart-options.js';
+import type { ChartStyleOverrides } from '../options/chart-options.js';
 import type { SeriesOptions, SeriesOptionsInput } from '../options/series-options.js';
-import { validateChartOptions, validatePriceScaleOptions } from '../options/validate.js';
+import {
+  validateChartOptions,
+  validatePriceScaleOptions,
+  validateStyleOverrides,
+} from '../options/validate.js';
 import type { ChartPlugin, PaneLayerCoordinates } from '../plugins/plugin.js';
 import { PluginHost } from '../plugins/plugin-host.js';
 import type { CustomSeriesView } from '../series/custom.js';
@@ -174,6 +179,14 @@ class SeriesApiImpl<T extends SeriesType> implements SeriesApi<T> {
     return this.model.options;
   }
 
+  setStyleOverrides(overrides: SeriesOptionsInput<T> | null): void {
+    this.chart.setSeriesStyleOverrides(this.model, overrides);
+  }
+
+  styleOverrides(): Readonly<SeriesOptionsInput<T>> {
+    return this.model.styleOverrides;
+  }
+
   setPriceFormatter(formatter: PriceFormatterFn | null): void {
     this.chart.setSeriesFormatter(this.model, formatter);
   }
@@ -209,6 +222,11 @@ class ChartImpl implements ChartApi {
   private readonly root: HTMLDivElement;
   private readonly mainSurface: Canvas2DSurface;
   private readonly overlaySurface: Canvas2DSurface;
+  /** What the application set (`createChart`, `applyOptions`, `setTheme`). */
+  private baseOptions: ChartOptions;
+  /** The user's look on top of the application's options (`setStyleOverrides`). */
+  private _styleOverrides: ChartStyleOverrides = {};
+  /** The options in effect: `baseOptions` with the style overrides. */
   private _options: ChartOptions;
   private _theme: ChartTheme;
   private formatters: ChartFormatters = {};
@@ -238,11 +256,16 @@ class ChartImpl implements ChartApi {
   private paneHeightsOverride: number[] | null = null;
   private frame: FrameState | null = null;
   private crosshairPos: CrosshairTarget | null = null;
+  /** Time the vertical crosshair line is locked at (`lockCrosshairTime`). */
+  private lockedTime: number | null = null;
   private crosshairFrame: CrosshairFrame | null = null;
   private crosshairDirty = false;
   private crosshairWasActive = false;
   private lastVisibleRange: LogicalRange | null = null;
   private readyEmitted = false;
+  /** Whether the last main frame drew a countdown, and the timer that redraws it. */
+  private countdownShown = false;
+  private countdownTimer: ReturnType<typeof setTimeout> | null = null;
   private sizingCleanup: (() => void) | null = null;
   private pixelRatioCleanup: (() => void) | null = null;
 
@@ -256,7 +279,8 @@ class ChartImpl implements ChartApi {
     }
     this.id = `chart-${++chartCounter}`;
     this.container = container;
-    this._options = validateChartOptions(deepMerge(defaultChartOptions, options));
+    this.baseOptions = validateChartOptions(deepMerge(defaultChartOptions, options));
+    this._options = this.baseOptions;
     this._theme = resolveTheme(this._options.theme);
     this.formatters = { ...formatters };
     this.emitter = new EventEmitter<ChartEventMap>((error, event) =>
@@ -380,21 +404,117 @@ class ChartImpl implements ChartApi {
     return this.models.map((m) => this.apis.get(m)!);
   }
 
+  paneSeries(pane: number): readonly SeriesApi[] {
+    return (this._panes[pane]?.series ?? []).map((m) => this.apis.get(m)!);
+  }
+
+  moveSeries(series: SeriesApi, index: number): void {
+    this.assertAlive();
+    const model = this.modelOf(series);
+    if (!isFiniteNumber(index))
+      throw new ChartError(`moveSeries: index must be a finite number, got ${String(index)}`);
+    const list = this._panes[model.options.pane]!.series;
+    const from = list.indexOf(model);
+    const to = Math.max(0, Math.min(list.length - 1, Math.round(index)));
+    if (from === to) return;
+    list.splice(from, 1);
+    list.splice(to, 0, model);
+    this.invalidate(Invalidate.All);
+  }
+
   applyOptions(input: ChartOptionsInput): void {
     this.assertAlive();
-    const prev = this._options;
-    const next = validateChartOptions(deepMerge(prev, input));
-    this.commitOptions(prev, next);
+    const base = validateChartOptions(deepMerge(this.baseOptions, input));
+    const next = this.withOverrides(base, this._styleOverrides, this._options);
+    this.baseOptions = base;
+    this.commitOptions(this._options, next);
+  }
+
+  setStyleOverrides(overrides: ChartStyleOverrides | null): void {
+    this.assertAlive();
+    const next = overrides === null ? {} : validateStyleOverrides(overrides);
+    if (JSON.stringify(next) === JSON.stringify(this._styleOverrides)) return;
+    // Merged and checked before anything changes, so a bad value leaves the chart as it was.
+    const options = this.withOverrides(this.baseOptions, next, this._options);
+    this._styleOverrides = JSON.parse(JSON.stringify(next)) as ChartStyleOverrides;
+    this.commitOptions(this._options, options);
+  }
+
+  styleOverrides(): Readonly<ChartStyleOverrides> {
+    return this._styleOverrides;
+  }
+
+  /**
+   * The application's options with the style overrides on top. Without overrides they are the application's
+   * options as they are; groups that come out the same as in `prev` keep their object, so nothing is redone.
+   */
+  private withOverrides(
+    base: ChartOptions,
+    overrides: ChartStyleOverrides,
+    prev: ChartOptions,
+  ): ChartOptions {
+    const { theme: _colors, ...rest } = overrides;
+    if (Object.keys(rest).length === 0) return base;
+    const merged = validateChartOptions(deepMerge(base, rest as ChartOptionsInput));
+    const result: Record<string, unknown> = { ...merged, theme: base.theme };
+    for (const key of Object.keys(result) as (keyof ChartOptions)[]) {
+      if (key !== 'theme' && JSON.stringify(result[key]) === JSON.stringify(prev[key]))
+        result[key] = prev[key];
+    }
+    return result as unknown as ChartOptions;
+  }
+
+  /** The theme in effect: the options' theme with the colour overrides on top. */
+  private effectiveTheme(options: ChartOptions): ChartTheme {
+    const theme = resolveTheme(options.theme);
+    const colors = this._styleOverrides.theme;
+    return colors && Object.keys(colors).length ? { ...theme, ...colors } : theme;
   }
 
   options(): Readonly<ChartOptions> {
     return this._options;
   }
 
+  /** True when `layout.priceScaleSide` puts the main (`'right'`) scale on the left. */
+  private get scalesSwapped(): boolean {
+    return this._options.layout.priceScaleSide === 'left';
+  }
+
+  /** True when `layout.priceScaleSide` is `'both'`: the main scale is drawn at both edges. */
+  private get scalesMirrored(): boolean {
+    return this._options.layout.priceScaleSide === 'both';
+  }
+
+  /**
+   * The id of the price scale drawn on `side` (of `pane`; without one, of the chart). With `'both'` the left
+   * edge shows the main scale, unless that pane (or, chart-wide, any pane) has series on the `'left'` scale.
+   */
+  private scaleIdAt(side: AxisSide, pane?: Pane | null): string {
+    if (side === 'left' && this.scalesMirrored) {
+      const leftUsed = pane
+        ? pane.hasSeriesOn(LEFT_SCALE_ID)
+        : this._panes.some((p) => p.hasSeriesOn(LEFT_SCALE_ID));
+      return leftUsed ? LEFT_SCALE_ID : RIGHT_SCALE_ID;
+    }
+    return (side === 'left') !== this.scalesSwapped ? LEFT_SCALE_ID : RIGHT_SCALE_ID;
+  }
+
+  /** The scale drawn on `side` of `pane`. */
+  private axisScaleOf(pane: Pane, side: AxisSide): PriceScale {
+    return this.scaleIdAt(side, pane) === LEFT_SCALE_ID ? pane.leftScale : pane.rightScale;
+  }
+
+  /** The side a series' labels go to: the left scale's side for `'left'`, else the main scale's. */
+  private sideOfScale(id: string): AxisSide {
+    return (id === LEFT_SCALE_ID) !== this.scalesSwapped ? 'left' : 'right';
+  }
+
   setTheme(theme: ThemeInput): void {
     this.assertAlive();
-    const prev = this._options;
-    this.commitOptions(prev, validateChartOptions({ ...prev, theme }));
+    const base = validateChartOptions({ ...this.baseOptions, theme });
+    const next = this.withOverrides(base, this._styleOverrides, this._options);
+    this.baseOptions = base;
+    this.commitOptions(this._options, next);
   }
 
   setLocale(locale: string): void {
@@ -508,11 +628,8 @@ class ChartImpl implements ChartApi {
       width: () => {
         const layout = this.frame?.layout;
         if (!layout) return 0;
-        return id === RIGHT_SCALE_ID
-          ? layout.rightAxisWidth
-          : id === LEFT_SCALE_ID
-            ? layout.leftAxisWidth
-            : 0;
+        if (id !== RIGHT_SCALE_ID && id !== LEFT_SCALE_ID) return 0;
+        return this.sideOfScale(id) === 'right' ? layout.rightAxisWidth : layout.leftAxisWidth;
       },
     };
   }
@@ -591,6 +708,22 @@ class ChartImpl implements ChartApi {
     this.invalidate(Invalidate.Overlay);
   }
 
+  lockCrosshairTime(time: number | null): void {
+    this.assertAlive();
+    if (time !== null && !isFiniteNumber(time))
+      throw new ChartError(
+        `lockCrosshairTime: time must be a finite number or null, got ${String(time)}`,
+      );
+    if (time === this.lockedTime) return;
+    this.lockedTime = time;
+    this.markCrosshairDirty();
+    this.invalidate(Invalidate.Overlay);
+  }
+
+  lockedCrosshairTime(): number | null {
+    return this.lockedTime;
+  }
+
   clearCrosshair(): void {
     if (this._destroyed || this.crosshairPos === null) return;
     this.crosshairPos = null;
@@ -627,6 +760,8 @@ class ChartImpl implements ChartApi {
     this.plugins.destroyAll();
     this._destroyed = true;
     this.scheduler.destroy();
+    if (this.countdownTimer !== null) clearTimeout(this.countdownTimer);
+    this.countdownTimer = null;
     this.interaction.destroy();
     this.sizingCleanup?.();
     this.pixelRatioCleanup?.();
@@ -697,6 +832,24 @@ class ChartImpl implements ChartApi {
     this.assertSeries(model);
     const prevPane = model.options.pane;
     model.applyOptions(patch, this._theme);
+    this.placeSeries(model, prevPane);
+  }
+
+  setSeriesStyleOverrides<T extends SeriesType>(
+    model: SeriesModel<T>,
+    overrides: SeriesOptionsInput<T> | null,
+  ): void {
+    this.assertSeries(model);
+    if (overrides !== null && (typeof overrides !== 'object' || Array.isArray(overrides)))
+      throw new ChartError('setStyleOverrides expects an object or null');
+    if (JSON.stringify(overrides ?? {}) === JSON.stringify(model.styleOverrides)) return;
+    const prevPane = model.options.pane;
+    model.setStyleOverrides(overrides, this._theme);
+    this.placeSeries(model, prevPane);
+  }
+
+  /** Moves a series whose options changed to its (new) pane and scale, then redraws. */
+  private placeSeries(model: SeriesModel, prevPane: number): void {
     const nextPane = this.validatePaneIndex(model.options.pane);
     if (nextPane !== prevPane) {
       const old = this._panes[prevPane]!;
@@ -880,9 +1033,11 @@ class ChartImpl implements ChartApi {
 
   private commitOptions(prev: ChartOptions, next: ChartOptions): void {
     this._options = next;
-    if (next.theme !== prev.theme) {
-      this._theme = resolveTheme(next.theme);
-      for (const model of this.models) model.resolve(this._theme);
+    const theme = this.effectiveTheme(next);
+    if (next.theme !== prev.theme || JSON.stringify(theme) !== JSON.stringify(this._theme)) {
+      this._theme = theme;
+      // Series colours come from the theme; overrides only change canvas colours.
+      if (next.theme !== prev.theme) for (const model of this.models) model.resolve(this._theme);
       this.emitter.emit('themeChanged', { theme: this._theme });
     }
     if (next.localization !== prev.localization) {
@@ -933,7 +1088,8 @@ class ChartImpl implements ChartApi {
   }
 
   private setupClock(): void {
-    const { timeZone, locale, localizeNumbers, calendar } = this._options.localization;
+    const { timeZone, locale, localizeNumbers, calendar, hourCycle, dateFormat } =
+      this._options.localization;
     try {
       this.clock = new ZonedClock(timeZone);
       this.calendarDates = calendar === 'gregory' ? null : new CalendarDates(calendar);
@@ -942,6 +1098,7 @@ class ChartImpl implements ChartApi {
         this.clock,
         axisLocale(locale, localizeNumbers, calendar),
         this.digits,
+        { hourCycle, dateFormat },
       );
     } catch (error) {
       throw new ChartError(
@@ -1043,6 +1200,37 @@ class ChartImpl implements ChartApi {
 
   // ───────────────────────────── frame pipeline ─────────────────────────────
 
+  /** Time left until the bar at `index` closes, formatted with the chart's digits, or null when closed. */
+  private countdownText(model: SeriesModel<SeriesType>, index: number): string | null {
+    const times = model.store.times;
+    const interval =
+      model.options.countdownInterval > 0
+        ? model.options.countdownInterval
+        : commonStep(times, model.store.length);
+    if (!Number.isFinite(interval) || interval <= 0) return null;
+    const left = times[index]! + interval - Date.now();
+    if (!(left > 0) || left > interval) return null;
+    const total = Math.ceil(left / 1000);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    const text = h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+    return this.digits ? this.digits(text) : text;
+  }
+
+  /** Redraws on the next whole second while a countdown is shown (and only then). */
+  private scheduleCountdown(): void {
+    if (!this.countdownShown || this.countdownTimer !== null || this._destroyed) return;
+    this.countdownTimer = setTimeout(
+      () => {
+        this.countdownTimer = null;
+        this.invalidate(Invalidate.Main);
+      },
+      1000 - (Date.now() % 1000),
+    );
+  }
+
   private renderFrame(mask: InvalidateMask): void {
     if (this._destroyed) return;
     const { width, height } = this._size;
@@ -1053,6 +1241,7 @@ class ChartImpl implements ChartApi {
       !this.frame ||
       this.frame.pixelRatio !== pr;
     if (needsMain) {
+      this.countdownShown = false;
       const frame = this.buildFrame(pr);
       this.frame = frame;
       this.mainSurface.resize(frame.layout.width, frame.layout.height, pr);
@@ -1067,7 +1256,10 @@ class ChartImpl implements ChartApi {
     }
     this.overlaySurface.context.direction = this._options.localization.direction;
     drawOverlay(this.overlaySurface.context, frame, this.crosshairFrame);
-    if (needsMain) this.emitVisibleRange();
+    if (needsMain) {
+      this.emitVisibleRange();
+      this.scheduleCountdown();
+    }
     if (!this.readyEmitted) {
       this.readyEmitted = true;
       this.emitter.emit('ready', { chart: this });
@@ -1080,14 +1272,22 @@ class ChartImpl implements ChartApi {
     const measureCtx = this.overlaySurface.context;
     const measure = (text: string): number => this.textCache.measure(measureCtx, font, text);
     const timeAxisHeight = o.timeScale.visible ? timeAxisHeightFor(o.layout.fontSize) : 0;
-    const show: Record<AxisSide, boolean> = {
-      right: this._panes.some((p) => p.rightScale.options.visible),
-      left: this._panes.some((p) => p.leftScale.options.visible && p.hasSeriesOn(LEFT_SCALE_ID)),
-    };
+    // Shown per scale, then placed on its side (`layout.priceScaleSide` can swap them).
+    const rightShown = this._panes.some((p) => p.rightScale.options.visible);
+    const leftShown = this._panes.some(
+      (p) => p.leftScale.options.visible && p.hasSeriesOn(LEFT_SCALE_ID),
+    );
+    const show: Record<AxisSide, boolean> = this.scalesSwapped
+      ? { right: leftShown, left: rightShown }
+      : this.scalesMirrored
+        ? { right: rightShown, left: leftShown || rightShown }
+        : { right: rightShown, left: leftShown };
+    const minimumWidth = (side: AxisSide): number =>
+      (this.scaleIdAt(side) === LEFT_SCALE_ID ? o.leftPriceScale : o.rightPriceScale).minimumWidth;
     const widths = this.axisWidths;
     const initial = priceAxisWidthFor([measure('0000.00')], 0);
-    if (widths.right === 0) widths.right = Math.max(initial, o.rightPriceScale.minimumWidth);
-    if (widths.left === 0) widths.left = Math.max(initial, o.leftPriceScale.minimumWidth);
+    if (widths.right === 0) widths.right = Math.max(initial, minimumWidth('right'));
+    if (widths.left === 0) widths.left = Math.max(initial, minimumWidth('left'));
     if (this.paneHeightsOverride) {
       this.paneHeightsOverride.forEach((h, i) => {
         const pane = this._panes[i];
@@ -1123,7 +1323,7 @@ class ChartImpl implements ChartApi {
           for (const tick of axis.ticks) texts.push(measure(axis.formatTick(tick.value)));
           for (const label of axis.labels) texts.push(measure(label.text));
         }
-        const minimum = (side === 'left' ? o.leftPriceScale : o.rightPriceScale).minimumWidth;
+        const minimum = minimumWidth(side);
         const needed = priceAxisWidthFor(texts, minimum);
         // Grow immediately; shrink only by a noticeable amount to avoid jitter while scrolling.
         if (needed > widths[side] || widths[side] - needed >= 8) {
@@ -1231,8 +1431,11 @@ class ChartImpl implements ChartApi {
     const moreCount = this.localized((n: number) => String(n));
     const buildAxis = (side: AxisSide): AxisFrame | null => {
       if (!axes[side]) return null;
-      const id = side === 'left' ? LEFT_SCALE_ID : RIGHT_SCALE_ID;
-      const scale = pane.axisScale(side);
+      const id = this.scaleIdAt(side, pane);
+      const scale = this.axisScaleOf(pane, side);
+      // Series labels go to the axis of their scale; overlay scales count as the main one.
+      const onThisAxis = (scaleId: string): boolean =>
+        (scaleId === LEFT_SCALE_ID ? LEFT_SCALE_ID : RIGHT_SCALE_ID) === id;
       const main = pane.mainSeriesOf(id);
       const formatter = main?.formatter ?? defaultPriceFormatter;
       const priceFormat = main?.options.priceFormat;
@@ -1241,9 +1444,8 @@ class ChartImpl implements ChartApi {
       for (const s of series) {
         const o = s.model.options;
         const last = s.model.lastValueIndex();
-        const labelSide: AxisSide = o.priceScaleId === LEFT_SCALE_ID ? 'left' : 'right';
-        if (labelSide !== side || !o.visible || !o.lastValueVisible || last < 0 || s.scale.isEmpty)
-          continue;
+        if (!onThisAxis(o.priceScaleId) || !o.visible || !o.lastValueVisible || last < 0) continue;
+        if (s.scale.isEmpty) continue;
         const price = s.model.valueAt(last);
         const y = s.scale.priceToCoordinate(price);
         if (!Number.isFinite(y) || y < 0 || y > rect.height) continue;
@@ -1255,11 +1457,22 @@ class ChartImpl implements ChartApi {
           color: contrastText(color),
           priority: 1,
         });
+        const left = o.countdownVisible ? this.countdownText(s.model, last) : null;
+        if (left !== null) {
+          this.countdownShown = true;
+          // Just under the price label; the layout keeps the two apart.
+          raw.push({
+            y: y + labelHeight + 0.5,
+            text: left,
+            background: color,
+            color: contrastText(color),
+            priority: 1,
+          });
+        }
       }
       for (const s of series) {
         const o = s.model.options;
-        const labelSide: AxisSide = o.priceScaleId === LEFT_SCALE_ID ? 'left' : 'right';
-        if (labelSide !== side || !o.visible || s.scale.isEmpty) continue;
+        if (!onThisAxis(o.priceScaleId) || !o.visible || s.scale.isEmpty) continue;
         for (const line of s.model.priceLines) {
           if (!line.options.axisLabelVisible) continue;
           const y = s.scale.priceToCoordinate(line.options.price);
@@ -1384,7 +1597,7 @@ class ChartImpl implements ChartApi {
     if (paneFrame && !Number.isNaN(point.paneY)) {
       const scale =
         hit.region === 'priceAxis'
-          ? paneFrame.pane.axisScale(hit.side ?? 'right')
+          ? this.axisScaleOf(paneFrame.pane, hit.side ?? 'right')
           : this.primaryScale(paneFrame.pane);
       if (!scale.isEmpty) {
         const value = scale.coordinateToPrice(point.paneY);
@@ -1431,6 +1644,10 @@ class ChartImpl implements ChartApi {
       paneX: point.paneX,
       paneY: point.paneY,
       side: hit.region === 'priceAxis' ? (hit.side ?? 'right') : null,
+      priceScaleId:
+        hit.region === 'priceAxis'
+          ? this.scaleIdAt(hit.side ?? 'right', paneFrame?.pane ?? null)
+          : null,
       time,
       logical,
       price,
@@ -1477,10 +1694,13 @@ class ChartImpl implements ChartApi {
     if (target.kind === 'pointer') {
       paneIndex = this.paneAt(target.y);
       if (paneIndex < 0) return empty(pointerPoint);
-      index = this._timeScale.xToIndex(target.x - layout.paneLeft);
+      index =
+        this.lockedTime !== null
+          ? this.timeline.nearestIndex(this.lockedTime)
+          : this._timeScale.xToIndex(target.x - layout.paneLeft);
     } else {
       paneIndex = Math.min(target.pane, frame.panes.length - 1);
-      index = this.timeline.nearestIndex(target.time);
+      index = this.timeline.nearestIndex(this.lockedTime ?? target.time);
     }
     const paneFrame = frame.panes[paneIndex]!;
     const rect = paneFrame.rect;
@@ -1552,7 +1772,13 @@ class ChartImpl implements ChartApi {
   }
 
   private updateCrosshair(): CrosshairFrame | null {
-    const { event, frame } = this.crosshairEventAt(this.crosshairPos);
+    // A locked vertical line stays when the pointer has left.
+    const target: CrosshairTarget | null =
+      this.crosshairPos ??
+      (this.lockedTime !== null
+        ? { kind: 'api', time: this.lockedTime, price: null, pane: 0 }
+        : null);
+    const { event, frame } = this.crosshairEventAt(target);
     const active = frame !== null;
     if (active || this.crosshairWasActive) this.emitter.emit('crosshairMove', event);
     this.crosshairWasActive = active;
@@ -1563,10 +1789,12 @@ class ChartImpl implements ChartApi {
 
   private createInteractionHost(): InteractionHost {
     const ts = (): TimeScale => this._timeScale;
-    const scaleOf = (pane: number, side: AxisSide): PriceScale | null =>
-      this._panes[pane]?.axisScale(side) ?? null;
+    const scaleOf = (pane: number, side: AxisSide): PriceScale | null => {
+      const p = this._panes[pane];
+      return p ? this.axisScaleOf(p, side) : null;
+    };
     const setAutoScale = (pane: number, side: AxisSide, autoScale: boolean): void => {
-      const id = side === 'left' ? LEFT_SCALE_ID : RIGHT_SCALE_ID;
+      const id = this.scaleIdAt(side, this._panes[pane] ?? null);
       this._panes[pane]?.applyScaleOptions(id, { autoScale });
       this.emitter.emit('priceScaleChange', { pane, priceScaleId: id });
     };

@@ -68,11 +68,14 @@ function valueRange(
 function ohlcColor(
   store: ColumnStore<string>,
   index: number,
-  o: { upColor: string; downColor: string },
+  o: { upColor: string; downColor: string; colorByPreviousClose: boolean },
 ): string {
   const override = store.colors?.[index];
   if (override) return override;
-  return store.columnAt(3)[index]! >= store.columnAt(0)[index]! ? o.upColor : o.downColor;
+  const close = store.columnAt(3);
+  const reference =
+    o.colorByPreviousClose && index > 0 ? close[index - 1]! : store.columnAt(0)[index]!;
+  return close[index]! >= reference ? o.upColor : o.downColor;
 }
 
 type BuiltInType = Exclude<SeriesType, 'custom'>;

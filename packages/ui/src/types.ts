@@ -1,5 +1,6 @@
 import type { AlertsCapability } from './alerts.js';
 import type { ChartUi } from './chart-ui.js';
+import type { PriceSource } from './style-preferences.js';
 import type {
   ChartApi,
   ContextMenuEvent,
@@ -30,6 +31,8 @@ export type ContextTargetKind =
   | 'drawingHandle'
   | 'priceAxis'
   | 'timeAxis'
+  // The legend over the chart (its main row; indicator and compared rows open their object's menu).
+  | 'legend'
   // Application objects shown at prices (see `@market-chart/trading`), resolved by `ui.targets.register`.
   | 'order'
   | 'position'
@@ -62,6 +65,8 @@ export interface ContextTarget {
   readonly handle?: number;
   /** Price axis side (`priceAxis`). */
   readonly side?: 'left' | 'right';
+  /** Id of the price scale on that side (`priceAxis`); differs from `side` when the scales are swapped. */
+  readonly priceScaleId?: string;
   /** Application object (`order`, `position`, `alert`, `marker` targets). */
   readonly object?: PriceObjectTarget;
 }
@@ -113,11 +118,21 @@ export interface ChartUiCapabilities {
     readonly options: readonly string[];
     set(value: string): void;
   };
-  /** Changing the main series' representation (the application owns the series). */
+  /**
+   * Changing the main series' representation (the application owns the series). Ids the settings know
+   * (`candlestick`, `heikinAshi`, `hollowCandles`, `bar`, `line`, `area`, `baseline`, `histogram` …) get
+   * their own style in the "Symbol" settings section.
+   */
   readonly chartType?: {
     value(): string;
     readonly options: readonly string[];
     set(value: string): void;
+    /**
+     * Called when the user picks what line, area, baseline and column charts draw from each bar (see
+     * `priceFromBar`). The interface assumes `close` until it calls this. Without it the price-source
+     * setting is not offered.
+     */
+    setPriceSource?(source: PriceSource): void;
   };
   /** Simple symbol switcher (a fixed list of choices). `symbols` is the richer source used by symbol search. */
   readonly symbol?: { value(): string; options?(): readonly Choice[]; set(value: string): void };
@@ -336,6 +351,8 @@ export interface SubmenuItem {
   readonly labelValues?: TranslationValues;
   readonly icon?: string;
   readonly checked?: boolean;
+  /** One choice of several (shown and announced as a radio entry); `checked` marks the chosen one. */
+  readonly radio?: boolean;
   readonly disabled?: boolean;
   /** Informational row (e.g. OHLC values): shown, not executable. */
   readonly info?: boolean;

@@ -4,7 +4,8 @@ import type { Rect } from '../model/types.js';
 import type { ChartOptions, CrosshairLineOptions } from '../options/chart-options.js';
 import type { PaneLayerCoordinates, PaneLayerZOrder } from '../plugins/plugin.js';
 import type { PluginHost } from '../plugins/plugin-host.js';
-import { styledHorizontalLine, styledVerticalLine } from '../render/draw-utils.js';
+import { fontString, styledHorizontalLine, styledVerticalLine } from '../render/draw-utils.js';
+import { safeText } from '../utils/text.js';
 import type { PriceScale, PriceTick } from '../scales/price-scale.js';
 import type { TimeTick } from '../scales/time-ticks.js';
 import type { TimeScale } from '../scales/time-scale.js';
@@ -129,12 +130,23 @@ function withPane(
 export function drawMain(ctx: CanvasRenderingContext2D, frame: FrameState): void {
   const { pixelRatio: pr, layout, theme, options } = frame;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = theme.background;
-  ctx.fillRect(0, 0, Math.round(layout.width * pr), Math.round(layout.height * pr));
+  const fullWidth = Math.round(layout.width * pr);
+  const fullHeight = Math.round(layout.height * pr);
+  const gradient = options.layout.backgroundGradient;
+  if (gradient) {
+    const fill = ctx.createLinearGradient(0, 0, 0, fullHeight);
+    fill.addColorStop(0, gradient.top);
+    fill.addColorStop(1, gradient.bottom);
+    ctx.fillStyle = fill;
+  } else {
+    ctx.fillStyle = theme.background;
+  }
+  ctx.fillRect(0, 0, fullWidth, fullHeight);
 
   for (const paneFrame of frame.panes) {
     withPane(ctx, pr, paneFrame.rect, (w, h) => {
       drawGrid(ctx, frame, paneFrame, w, h);
+      if (paneFrame.pane.index === 0 && options.watermark.visible) drawWatermark(ctx, frame, w, h);
       paneLayers(ctx, frame, paneFrame, 'below');
       for (const s of paneFrame.series) {
         if (!s.range || !s.model.options.visible || s.scale.isEmpty) continue;
@@ -164,6 +176,65 @@ export function drawMain(ctx: CanvasRenderingContext2D, frame: FrameState): void
 
   drawSeparators(ctx, frame);
   if (options.timeScale.visible) drawTimeAxis(ctx, frame);
+  if (options.layout.border.visible) drawBorder(ctx, frame, fullWidth, fullHeight);
+}
+
+/** A line around the whole chart, inside its edges. */
+function drawBorder(ctx: CanvasRenderingContext2D, frame: FrameState, w: number, h: number): void {
+  const { pixelRatio: pr, options, theme } = frame;
+  const border = options.layout.border;
+  const lw = Math.min(Math.max(1, Math.round(border.width * pr)), Math.floor(Math.min(w, h) / 2));
+  if (lw <= 0) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = border.color ?? theme.borderColor;
+  ctx.fillRect(0, 0, w, lw);
+  ctx.fillRect(0, h - lw, w, lw);
+  ctx.fillRect(0, lw, lw, h - 2 * lw);
+  ctx.fillRect(w - lw, lw, lw, h - 2 * lw);
+}
+
+/** Large faint text behind the first pane's series (bitmap space of the pane). */
+function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  frame: FrameState,
+  w: number,
+  h: number,
+): void {
+  const { pixelRatio: pr, options, theme } = frame;
+  const mark = options.watermark;
+  const lines = mark.text
+    .split('\n')
+    .map((line) => safeText(line, 80))
+    .filter((line) => line !== '')
+    .slice(0, 3);
+  if (lines.length === 0) return;
+  const size = Math.max(1, Math.round(mark.fontSize * pr));
+  const rtl = options.localization.direction === 'rtl';
+  const align =
+    mark.horzAlign === 'center'
+      ? 'center'
+      : (mark.horzAlign === 'start') !== rtl
+        ? 'left'
+        : 'right';
+  const pad = Math.round(12 * pr);
+  const lineHeight = Math.round(size * 1.2);
+  const total = lineHeight * lines.length;
+  const x = align === 'center' ? w / 2 : align === 'left' ? pad : w - pad;
+  const top =
+    mark.vertAlign === 'top'
+      ? pad
+      : mark.vertAlign === 'bottom'
+        ? h - pad - total
+        : (h - total) / 2;
+  ctx.save();
+  ctx.font = fontString(size, options.layout.fontFamily);
+  ctx.fillStyle = mark.color ?? theme.textColor;
+  if (mark.color === null) ctx.globalAlpha = 0.12;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.direction = rtl ? 'rtl' : 'ltr';
+  lines.forEach((line, i) => ctx.fillText(line, x, top + lineHeight * (i + 0.5)));
+  ctx.restore();
 }
 
 function drawGrid(

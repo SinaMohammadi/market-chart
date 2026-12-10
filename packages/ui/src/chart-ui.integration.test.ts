@@ -155,6 +155,7 @@ describe('ChartUi context menu', () => {
       'Auto scale',
       'Invert scale',
       'Scale mode',
+      'Move the scale to the left',
       '—',
       'Price labels on the chart',
     ]);

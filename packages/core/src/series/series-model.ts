@@ -19,6 +19,8 @@ export class SeriesModel<T extends SeriesType = SeriesType> {
   readonly definition: SeriesDefinition<T>;
   readonly store: ColumnStore<string>;
   private _input: SeriesOptionsInput<T>;
+  /** Second layer on top of `_input` (`SeriesApi.setStyleOverrides`), replaced as a whole. */
+  private _overrides = {} as SeriesOptionsInput<T>;
   private _options: SeriesOptions<T>;
   private _formatter: PriceFormatterFn;
   private _customFormatter: PriceFormatterFn | null = null;
@@ -74,9 +76,21 @@ export class SeriesModel<T extends SeriesType = SeriesType> {
     this.resolve(theme);
   }
 
+  /** Style overrides currently on top of the options (empty when none). */
+  get styleOverrides(): SeriesOptionsInput<T> {
+    return this._overrides;
+  }
+
+  /** Replaces the style-override layer; `null` removes it, bringing the input options back. */
+  setStyleOverrides(overrides: SeriesOptionsInput<T> | null, theme: ChartTheme): void {
+    this._overrides = (overrides ? { ...overrides } : {}) as SeriesOptionsInput<T>;
+    this.resolve(theme);
+  }
+
   /** Re-derives options after a theme change; user-set colours are preserved. */
   resolve(theme: ChartTheme): void {
-    this._options = deepMerge(defaultSeriesOptions(this.type, theme), this._input);
+    const options = deepMerge(defaultSeriesOptions(this.type, theme), this._input);
+    this._options = deepMerge(options, this._overrides);
     this._formatter = createPriceFormatter(this._options.priceFormat);
   }
 

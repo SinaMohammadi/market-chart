@@ -124,6 +124,8 @@ const ICONS: Record<string, string> = {
   collapse: 'M15 6l-6 6 6 6',
   expand: 'M9 6l6 6-6 6',
   dot: 'M12 12h.01',
+  // The chosen entry of a radio group in menus (filled by the menu's CSS).
+  radio: 'M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z',
 };
 
 /** Icons whose shape points in the reading direction and is mirrored in RTL. */

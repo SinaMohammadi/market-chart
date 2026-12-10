@@ -17,6 +17,10 @@ export interface DialogProps {
   readonly closeLabel?: string;
   /** Element focused when the dialog opens (default: the first focusable element). */
   readonly initialFocus?: RefObject<HTMLElement | null>;
+  /** Whether a press outside the dialog closes it (default true). */
+  readonly closeOnBackdrop?: boolean;
+  /** Keys pressed anywhere in the dialog (after Escape and Tab are handled). */
+  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }
 
 const FOCUSABLE =
@@ -35,6 +39,8 @@ export function Dialog({
   size = 'large',
   closeLabel = 'Close',
   initialFocus,
+  closeOnBackdrop = true,
+  onKeyDown,
 }: DialogProps) {
   useUiStyles();
   const id = useId();
@@ -60,7 +66,7 @@ export function Dialog({
       className="mc-ui-dialog-backdrop"
       data-mc-theme={theme}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) close.current();
+        if (closeOnBackdrop && e.target === e.currentTarget) close.current();
       }}
     >
       <div
@@ -79,7 +85,10 @@ export function Dialog({
             close.current();
             return;
           }
-          if (e.key !== 'Tab') return;
+          if (e.key !== 'Tab') {
+            onKeyDown?.(e);
+            return;
+          }
           const nodes = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
           if (!nodes.length) return;
           const firstNode = nodes[0]!;

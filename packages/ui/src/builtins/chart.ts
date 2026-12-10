@@ -2,6 +2,7 @@ import type { UiActionDefinition } from '../types.js';
 import { MARKER_FIELDS } from '../preferences.js';
 import { downloadFile, seriesCsv, timeframeLabel } from '../util.js';
 import { drawingToolItems, indicatorItems, mainSeries } from './helpers.js';
+import { settingsSectionOf } from './objects.js';
 
 /** Background of the chart (and of other panes and data points: general chart actions). */
 const BACKGROUND = ['chart', 'pane', 'candlestick', 'series'] as const;
@@ -153,7 +154,7 @@ export function chartActions(): UiActionDefinition[] {
       icon: 'list',
       kind: 'toggle',
       category: 'chart',
-      targets: BACKGROUND,
+      targets: [...BACKGROUND, 'legend'],
       locations: ['contextMenu'],
       order: 30,
       isActive: ({ ui }) => ui.preferences.get().legend.visible,
@@ -183,13 +184,29 @@ export function chartActions(): UiActionDefinition[] {
     },
     {
       id: 'chart.settings',
-      label: 'menu.settings',
+      // Named after the object whose section it opens.
+      label: (ctx) => {
+        const section = settingsSectionOf(ctx);
+        return ctx.t(
+          section === 'legend'
+            ? 'menu.legendSettings'
+            : section === 'series'
+              ? 'menu.seriesSettings'
+              : 'menu.settings',
+        );
+      },
+      description: 'menu.settings',
       icon: 'settings',
       category: 'settings',
-      targets: BACKGROUND,
+      targets: [...BACKGROUND, 'legend'],
       locations: ['contextMenu'],
       requires: ['openSettings'],
-      run: ({ capabilities }) => capabilities.openSettings!(),
+      // The section of the object: Canvas for the background, Symbol for the main series, Legend…
+      run: (ctx) => {
+        const section = settingsSectionOf(ctx);
+        if (section) ctx.capabilities.openSettings!(section);
+        else ctx.capabilities.openSettings!();
+      },
     },
     {
       id: 'chart.exportImage',

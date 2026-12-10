@@ -36,7 +36,7 @@ export interface ContextMenuApi {
     index: number,
   ): {
     id: string;
-    role: 'menuitem' | 'menuitemcheckbox';
+    role: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
     tabIndex: -1;
     'aria-disabled'?: boolean;
     'aria-haspopup'?: 'menu';
@@ -111,7 +111,8 @@ export function useContextMenu(ui: ChartUi | null): ContextMenuApi | null {
       const open = levels[level + 1] !== undefined && levels[level]!.active === index;
       return {
         id: itemId(level, index),
-        role: entry.checked !== null ? 'menuitemcheckbox' : 'menuitem',
+        role:
+          entry.checked === null ? 'menuitem' : entry.radio ? 'menuitemradio' : 'menuitemcheckbox',
         tabIndex: -1,
         ...(entry.disabled || entry.info ? { 'aria-disabled': true } : {}),
         ...(entry.children ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open } : {}),
@@ -347,9 +348,13 @@ export function ChartContextMenu({ ui, renderItem, className }: ChartContextMenu
                   const props = menu.getItemProps(level, index);
                   const content = (
                     <>
-                      <span className="mc-ui-menu-check" aria-hidden="true">
+                      <span
+                        className="mc-ui-menu-check"
+                        aria-hidden="true"
+                        data-mark={entry.checked ? (entry.radio ? 'radio' : 'check') : undefined}
+                      >
                         {entry.checked ? (
-                          <Icon name="check" size={16} />
+                          <Icon name={entry.radio ? 'radio' : 'check'} size={16} />
                         ) : entry.icon ? (
                           <Icon name={entry.icon} direction={direction} size={16} />
                         ) : null}

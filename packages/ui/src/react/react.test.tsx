@@ -321,6 +321,8 @@ describe('<ChartInterface>', () => {
     expect(dialog.textContent).toContain('Fill');
     const extendRight = checkbox(dialog, 'Extend right')!;
     expect(extendRight).not.toBeNull();
+    // Every checkbox uses the interface's own checkbox style.
+    expect(dialog.querySelectorAll('input[type="checkbox"]:not(.mc-ui-check)')).toHaveLength(0);
     await act(async () => extendRight.click());
     expect(drawings.get(flat.id)!.style.extendRight).toBe(true);
     await act(async () => {
@@ -505,21 +507,24 @@ describe('legend and object tree', () => {
       bars[20]!.open.toFixed(2),
     );
 
-    // The gear opens Settings → Legend and price labels.
+    // The gear opens Settings → Legend; the price labels are in Scales and time.
     const gear = legend()!.querySelector<HTMLButtonElement>('[aria-label="Legend settings"]')!;
     await act(async () => gear.click());
     await flush();
     await flush();
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe(
-      'Legend and price labels',
-    );
+    expect(dialog.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Legend');
     await act(async () => checkboxByLabel(dialog, 'Timestamp (ms)').click());
     await flush();
     expect(preferences.get().legend.fields.timestamp).toBe(true);
     expect(legend()!.querySelector('[data-key="timestamp"]')!.textContent).toContain(
       String(bars[20]!.time),
     );
+    const scalesTab = [...dialog.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (tab) => tab.textContent === 'Scales and time',
+    )!;
+    await act(async () => scalesTab.click());
+    await flush();
     await act(async () => checkboxByLabel(dialog, 'High and low of the visible bars').click());
     await flush();
     expect(preferences.get().markers.highLow).toBe(true);
@@ -609,6 +614,7 @@ describe('legend and object tree', () => {
     const hide = tree.querySelector<HTMLButtonElement>('[aria-label^="Hide Candles"]')!;
     await act(async () => hide.click());
     expect(candles.options().visible).toBe(false);
+    expect(tree.querySelectorAll('input[type="checkbox"]:not(.mc-ui-check)')).toHaveLength(0);
     await act(async () => checkboxByLabel(tree, 'Previous close line').click());
     await flush();
     expect(ui.preferences.get().markers.previousClose).toBe(true);

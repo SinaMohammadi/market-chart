@@ -327,14 +327,14 @@ describe('preferences', () => {
       locale: 'fa',
     });
     expect(v0).toMatchObject({
-      version: 4,
+      version: 5,
       contextMenu: { hidden: ['chart.exportData'] },
       density: 'comfortable',
       locale: 'fa',
     });
     // Version 1 → 2 adds the legend and price markers with their defaults.
     const v1 = validateUiPreferences({ version: 1, density: 'compact' });
-    expect(v1.version).toBe(4);
+    expect(v1.version).toBe(5);
     // Version 3 → 4 adds the drawing-tool preferences (none stored yet).
     expect(v1.drawingTools).toBeNull();
     // Version 2 → 3 adds symbol, trade and extension preferences with their defaults.
@@ -403,7 +403,7 @@ describe('preferences', () => {
       const other = new UiPreferencesStore({ storage });
       expect(await other.load()).toBe(true);
       expect(other.get().locale).toBe('ar');
-      expect(() => other.importJson('{"version":5}')).toThrow(/newer/);
+      expect(() => other.importJson('{"version":6}')).toThrow(/newer/);
       other.importJson(JSON.stringify({ ...JSON.parse(json), density: 'comfortable' }));
       expect(other.get().density).toBe('comfortable');
       other.reset(['locale']);

@@ -29,35 +29,129 @@ export type ContextMenuInterceptor = (event: ContextMenuEvent, target: ContextTa
 /** Keyboard handler of a feature; runs after action shortcuts. Return true when the key was used. */
 export type KeyHandler = (event: KeyLike) => boolean;
 
-/** One setting of a registered settings section (rendered as a switch or a select). */
+/**
+ * Who a setting applies to: this chart, or the defaults that new charts start with (offered when the chart's
+ * preference store has a `parent`).
+ */
+export type SettingsScope = 'chart' | 'defaults';
+
+/** What every setting may add: a default (for the "changed" mark and section reset) and search words. */
+export interface SettingsFieldCommon<T> {
+  readonly id: string;
+  readonly label: AnyTranslationKey | string;
+  readonly description?: AnyTranslationKey | string;
+  value(): T;
+  set(value: T): void;
+  disabled?(): boolean;
+  /** The default value: settings that differ from it are marked, and "Reset this section" sets it. */
+  defaultValue?(): T;
+  /** Resets the setting when setting `defaultValue()` is not the way to do it. */
+  reset?(): void;
+  /**
+   * Whether the setting differs from its default, when comparing `value()` with `defaultValue()` is not the
+   * way to tell (for example a style that is either the user's own or the application's).
+   */
+  changed?(): boolean;
+  /** More words (translation keys or text) the settings search finds this setting by. */
+  readonly keywords?: readonly (AnyTranslationKey | string)[];
+  /** Scopes the setting is shown in (default: those of its section). */
+  readonly scopes?: readonly SettingsScope[];
+}
+
+/**
+ * A colour setting: `#rgb`, `#rrggbb`, `rgb()` or `rgba()` (see `isColor`). Renderers offer a picker, a
+ * colour code, an opacity slider and the recent colours, and never pass anything else to `set`.
+ */
+export type ColorSettingsField = {
+  readonly kind: 'color';
+  /**
+   * For a text colour (or the background of text): the colour on the other side. When the contrast between
+   * the two is below `minimumContrast` (default 4.5), the setting warns that the text may be hard to read.
+   */
+  contrastWith?(): string | null;
+  readonly minimumContrast?: number;
+} & SettingsFieldCommon<string>;
+
+/** A number setting; with `slider`, a range slider whose live preview is limited to one change per frame. */
+export type NumberSettingsField = {
+  readonly kind: 'number';
+  readonly min?: number;
+  readonly max?: number;
+  readonly step?: number;
+  readonly slider?: boolean;
+} & SettingsFieldCommon<number>;
+
+/**
+ * A text setting, applied when the user leaves the field or presses Enter (Ctrl/⌘+Enter with `multiline`).
+ * The setting cleans what it is given; renderers show the text with `textContent` or as a field value.
+ */
+export type TextSettingsField = {
+  readonly kind: 'text';
+  readonly maxLength?: number;
+  /** Up to a few lines (a text area). */
+  readonly multiline?: boolean;
+} & SettingsFieldCommon<string>;
+
+/** One setting of a registered settings section (a switch, a select, a colour, a number or a text). */
 export type SettingsField =
+  | ({ readonly kind: 'toggle' } & SettingsFieldCommon<boolean>)
+  | ({ readonly kind: 'select'; options(): readonly Choice[] } & SettingsFieldCommon<string>)
+  | ColorSettingsField
+  | NumberSettingsField
+  | TextSettingsField
   | {
-      readonly kind: 'toggle';
+      readonly kind: 'heading';
       readonly id: string;
       readonly label: AnyTranslationKey | string;
-      readonly description?: AnyTranslationKey | string;
-      value(): boolean;
-      set(value: boolean): void;
-      disabled?(): boolean;
-    }
-  | {
-      readonly kind: 'select';
-      readonly id: string;
-      readonly label: AnyTranslationKey | string;
-      readonly description?: AnyTranslationKey | string;
-      value(): string;
-      options(): readonly Choice[];
-      set(value: string): void;
-      disabled?(): boolean;
-    }
-  | { readonly kind: 'heading'; readonly id: string; readonly label: AnyTranslationKey | string };
+      readonly scopes?: readonly SettingsScope[];
+    };
+
+/** The built-in lists of the settings dialog (header and sidebar actions, context menu, shortcuts). */
+export type SettingsListName = 'header' | 'sidebar' | 'contextMenu' | 'shortcuts' | 'colorPresets';
+
+/** A built-in list shown as one setting (renderers draw it; `ui.settings` resets and searches it). */
+export interface SettingsListField {
+  readonly kind: 'list';
+  readonly id: string;
+  readonly label: AnyTranslationKey | string;
+  readonly list: SettingsListName;
+  /** Translated names of the list's entries (the search finds the list by them). */
+  items(): readonly string[];
+  changed(): boolean;
+  reset(): void;
+  readonly scopes?: readonly SettingsScope[];
+}
+
+/** A setting as `ui.settings.list()` returns it: a registered field or a built-in list. */
+export type ResolvedSettingsField = SettingsField | SettingsListField;
 
 /** An extra settings category, described as data so any renderer can show it. */
 export interface SettingsSection {
   readonly id: string;
   readonly label: AnyTranslationKey | string;
+  /** Position among the sections; the built-in ones are 100, 200 … 800 (default 1000: after them). */
   readonly order?: number;
   fields(): readonly SettingsField[];
+  /**
+   * Scopes the section is shown in. Default `['chart']`: settings that are not saved in the interface
+   * preferences cannot be kept as defaults for new charts.
+   */
+  readonly scopes?: readonly SettingsScope[];
+  /** Extra work for "Reset this section" (fields with a `defaultValue` or `reset` are reset anyway). */
+  reset?(): void;
+  /**
+   * For settings kept outside the interface preferences: lets the settings dialog undo them and bring them
+   * back on Cancel. `capture` is called when the dialog opens and after each change.
+   */
+  readonly state?: { capture(): unknown; restore(state: unknown): void };
+}
+
+/** A section as `ui.settings.list()` returns it: built-in and registered parts merged, labels translated. */
+export interface ResolvedSettingsSection {
+  readonly id: string;
+  readonly label: string;
+  readonly builtin: boolean;
+  readonly fields: readonly ResolvedSettingsField[];
 }
 
 /** A button of an object-tree row. Labels are already translated. */

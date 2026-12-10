@@ -28,9 +28,14 @@ export function paintCandlesticks(c: SeriesPaintContext, o: CandlestickSeriesOpt
     }
   };
 
+  // Rising against the bar's own open, or against the previous close when asked.
+  const byPrevious = o.colorByPreviousClose;
+  const rising = (i: number): boolean =>
+    byPrevious && i > 0 ? close[i]! >= close[i - 1]! : close[i]! >= open[i]!;
+
   if (o.wickVisible) {
     for (let i = c.from; i <= c.to; i++) {
-      const up = close[i]! >= open[i]!;
+      const up = rising(i);
       fill(colors?.[i] ?? (up ? (o.wickUpColor ?? o.upColor) : (o.wickDownColor ?? o.downColor)));
       const x = bitmapX(c, i);
       const top = bitmapY(c, high[i]!);
@@ -44,9 +49,11 @@ export function paintCandlesticks(c: SeriesPaintContext, o: CandlestickSeriesOpt
     }
   }
 
+  const body = o.bodyVisible;
+  if (!body && !o.borderVisible) return;
   const drawBorder = o.borderVisible && bodyWidth > borderWidth * 2;
   for (let i = c.from; i <= c.to; i++) {
-    const up = close[i]! >= open[i]!;
+    const up = rising(i);
     const x = bitmapX(c, i);
     const yOpen = bitmapY(c, open[i]!);
     const yClose = bitmapY(c, close[i]!);
@@ -54,19 +61,20 @@ export function paintCandlesticks(c: SeriesPaintContext, o: CandlestickSeriesOpt
     const height = Math.max(1, Math.abs(yClose - yOpen));
     const left = x - Math.floor(bodyWidth / 2);
     const bodyColor = colors?.[i] ?? (up ? o.upColor : o.downColor);
+    const borderColor =
+      colors?.[i] ?? (up ? (o.borderUpColor ?? o.upColor) : (o.borderDownColor ?? o.downColor));
     if (!drawBorder) {
-      fill(bodyColor);
+      // Too narrow for an outline: a filled body, or the outline colour when the body is off.
+      fill(body ? bodyColor : borderColor);
       ctx.fillRect(left, top, bodyWidth, height);
       continue;
     }
-    const borderColor =
-      colors?.[i] ?? (up ? (o.borderUpColor ?? o.upColor) : (o.borderDownColor ?? o.downColor));
     if (height <= borderWidth * 2) {
       fill(borderColor);
       ctx.fillRect(left, top, bodyWidth, height);
       continue;
     }
-    if (bodyColor !== borderColor) {
+    if (body && bodyColor !== borderColor) {
       fill(bodyColor);
       ctx.fillRect(
         left + borderWidth,
@@ -76,7 +84,7 @@ export function paintCandlesticks(c: SeriesPaintContext, o: CandlestickSeriesOpt
       );
     }
     fill(borderColor);
-    if (bodyColor === borderColor) {
+    if (body && bodyColor === borderColor) {
       ctx.fillRect(left, top, bodyWidth, height);
     } else {
       ctx.fillRect(left, top, bodyWidth, borderWidth);

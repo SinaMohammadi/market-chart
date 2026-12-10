@@ -1,22 +1,40 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CandlestickSeries, Chart, ChartProvider } from '@market-chart/react';
-import type { OhlcBar } from '@market-chart/core';
+import { createTradingSession } from '@market-chart/core';
+import type { ChartApi, OhlcBar, SeriesApi } from '@market-chart/core';
+import { addHollowCandleSeries, heikinAshi } from '@market-chart/charts';
 import { createLocalStorage } from '@market-chart/persistence';
-import { UiPreferencesStore, copyText, validateUiPreferences } from '@market-chart/ui';
-import type { MenuItemEntry, UiPreferences } from '@market-chart/ui';
+import {
+  UiPreferencesStore,
+  copyText,
+  priceFromBar,
+  validateUiPreferences,
+} from '@market-chart/ui';
+import type {
+  ChartUiCapabilities,
+  MenuItemEntry,
+  PriceSource,
+  UiPreferences,
+} from '@market-chart/ui';
 import type { ToolbarComponentProps } from '@market-chart/ui/react';
 import { ChartInterface, Icon, useContextMenu, usePreferences } from '@market-chart/ui/react';
 import { syntheticBars } from '../data';
+import { HOUR } from '@market-chart/testing';
 import { useDemoChart } from './ui-common';
 
 const bars = syntheticBars('ETHUSDT', 500);
+/** The same SIMULATED bars moved so the last one opens in the hour the page loaded (for the countdown). */
+const LIVE_BARS = (() => {
+  const shift = Math.floor(Date.now() / HOUR) * HOUR - bars.at(-1)!.time;
+  return bars.map((b) => ({ ...b, time: b.time + shift }));
+})();
 
-function useSeedStudies(demo: ReturnType<typeof useDemoChart>) {
+function useSeedStudies(demo: ReturnType<typeof useDemoChart>, seed = true) {
   // Seed an indicator and a drawing so every context-menu target is there to try.
   useEffect(() => {
     const { chart, indicators, drawings } = demo;
-    if (!chart || !indicators || !drawings || indicators.list().length) return;
+    if (!seed || !chart || !indicators || !drawings || indicators.list().length) return;
     const series = chart.series()[0];
     if (!series) return;
     indicators.add('sma', series, { params: { length: 30 } });
@@ -38,19 +56,103 @@ function DemoInterface({
   demo,
   height = 520,
   style,
+  ownSeries = false,
 }: {
   demo: ReturnType<typeof useDemoChart>;
   height?: number;
   style?: CSSProperties;
+  /** The page adds and replaces the main series itself (chart-type switching). */
+  ownSeries?: boolean;
 }) {
-  useSeedStudies(demo);
+  // Studies would be left on a replaced series: none where the page switches the series itself.
+  useSeedStudies(demo, !ownSeries);
   return (
     <ChartInterface ui={demo.ui} height={height} style={style}>
       <Chart ref={demo.setChart} height="100%">
-        <CandlestickSeries data={bars} />
+        {ownSeries ? null : <CandlestickSeries data={bars} />}
       </Chart>
     </ChartInterface>
   );
+}
+
+const CHART_TYPES = [
+  'candlestick',
+  'heikinAshi',
+  'hollowCandles',
+  'bar',
+  'line',
+  'area',
+  'baseline',
+  'histogram',
+] as const;
+
+/**
+ * A chart-type switcher the way an application writes one: it owns the main series, replaces it when the type
+ * changes, and draws line-like types from the price source the user picks in the settings.
+ */
+function useChartTypes() {
+  const state = useRef({
+    chart: null as ChartApi | null,
+    series: null as SeriesApi | null,
+    type: 'candlestick' as string,
+    source: 'close' as PriceSource,
+  });
+  const build = () => {
+    const st = state.current;
+    const chart = st.chart;
+    if (!chart || chart.destroyed) return;
+    if (st.series && chart.series().includes(st.series)) chart.removeSeries(st.series);
+    const values = LIVE_BARS.map((b) => ({ time: b.time, value: priceFromBar(b, st.source) }));
+    switch (st.type) {
+      case 'heikinAshi':
+        st.series = chart.addSeries('candlestick');
+        st.series.setData(heikinAshi(LIVE_BARS));
+        break;
+      case 'hollowCandles':
+        st.series = addHollowCandleSeries(chart);
+        st.series.setData(LIVE_BARS as never);
+        break;
+      case 'bar':
+        st.series = chart.addSeries('bar');
+        st.series.setData(LIVE_BARS);
+        break;
+      case 'line':
+      case 'area':
+      case 'histogram':
+        st.series = chart.addSeries(st.type);
+        st.series.setData(values);
+        break;
+      case 'baseline':
+        st.series = chart.addSeries('baseline', { baseValue: LIVE_BARS[0]!.close });
+        st.series.setData(values);
+        break;
+      default:
+        st.series = chart.addSeries('candlestick');
+        st.series.setData(LIVE_BARS);
+    }
+  };
+  const capability = useMemo<NonNullable<ChartUiCapabilities['chartType']>>(
+    () => ({
+      value: () => state.current.type,
+      options: CHART_TYPES,
+      set: (type) => {
+        state.current.type = type;
+        build();
+      },
+      setPriceSource: (source) => {
+        state.current.source = source;
+        if (['line', 'area', 'baseline', 'histogram'].includes(state.current.type)) build();
+      },
+    }),
+    [],
+  );
+  const attach = (chart: ChartApi | null) => {
+    if (state.current.chart === chart) return;
+    state.current.chart = chart;
+    state.current.series = null;
+    build();
+  };
+  return { capability, attach };
 }
 
 /** Demo 2: a complete interface in Persian, mirrored for RTL (header, sidebar, menus, dialogs, canvas text). */
@@ -374,25 +476,51 @@ export function ToolbarsExample() {
   );
 }
 
-/** Demo 8: user settings and action management, saved to localStorage, with export/import. */
+/** SIMULATED trading hours (weekdays 09:30 to 16:00 in New York). */
+const DEMO_SESSION = createTradingSession({
+  hours: '0930-1600:12345',
+  timeZone: 'America/New_York',
+});
+
+/**
+ * Demo 8: user settings and action management, saved to localStorage, with export/import. The defaults for
+ * new charts are a second store (the parent), so the dialog offers both scopes.
+ */
 export function UiSettingsExample() {
-  const preferences = useMemo(
-    () =>
-      new UiPreferencesStore({
-        storage: createLocalStorage<UiPreferences>({
-          prefix: 'market-chart:playground:',
-          validate: validateUiPreferences,
-        }),
-        id: 'ui-settings-demo',
-        defaults: { sidebar: { mode: 'collapsed' } },
-      }),
-    [],
-  );
+  const preferences = useMemo(() => {
+    const storage = createLocalStorage<UiPreferences>({
+      prefix: 'market-chart:playground:',
+      validate: validateUiPreferences,
+    });
+    const parent = new UiPreferencesStore({
+      storage,
+      id: 'ui-settings-demo-defaults',
+      defaults: { sidebar: { mode: 'collapsed' } },
+    });
+    return new UiPreferencesStore({ storage, id: 'ui-settings-demo', parent });
+  }, []);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    void preferences.load().then(() => setLoaded(true));
+    // The defaults first: a chart with nothing stored starts from them.
+    void preferences
+      .parent!.load()
+      .then(() => preferences.load())
+      .then(() => setLoaded(true));
   }, [preferences]);
-  const demo = useDemoChart({ preferences });
+  const types = useChartTypes();
+  const extra = useMemo(
+    () => ({
+      chartType: types.capability,
+      // SIMULATED symbol and interval, for the watermark that shows them.
+      symbol: { value: () => 'SIM-USD', set: () => undefined },
+      timeframe: { value: () => '1h', options: ['1h'], set: () => undefined },
+      // SIMULATED trading hours, for the exchange time zone and the session switches of "Scales and time".
+      session: { value: () => DEMO_SESSION },
+    }),
+    [types.capability],
+  );
+  const demo = useDemoChart({ preferences, extra });
+  useEffect(() => types.attach(demo.chart), [demo.chart]); // eslint-disable-line react-hooks/exhaustive-deps
   const prefs = usePreferences(demo.ui);
   return (
     <>
@@ -400,7 +528,10 @@ export function UiSettingsExample() {
         {(
           [
             'general',
+            'series',
             'appearance',
+            'canvas',
+            'scales',
             'header',
             'sidebar',
             'contextMenu',
@@ -418,7 +549,7 @@ export function UiSettingsExample() {
         className="grid2"
         style={{ gridTemplateColumns: '2fr minmax(240px, 1fr)', alignItems: 'start' }}
       >
-        <DemoInterface demo={demo} height={500} />
+        <DemoInterface demo={demo} height={500} ownSeries />
         <pre
           className="tile"
           style={{ margin: 0, maxHeight: 500, overflow: 'auto', fontSize: 11 }}
@@ -428,9 +559,13 @@ export function UiSettingsExample() {
         </pre>
       </div>
       <p className="desc">
-        Changes apply immediately and are saved to localStorage through the persistence package
-        (reload the page to see them restored). Settings → Restore defaults, Export and Import are
-        in the dialog footer.
+        Changes show on the chart at once and are saved to localStorage when you press OK (Cancel
+        brings everything back; reload the page to see saved ones restored). The dialog can edit
+        this chart or the defaults for new charts. Undo, redo, Reset this section, Restore defaults,
+        Export and Import are in the dialog footer. Switch the chart type in the header: each type
+        keeps its own style in the Symbol section, and line-like types draw the chosen price source.
+        The Canvas section sets the background, grid, crosshair, text, separators, border, watermark
+        and margins, and keeps colour presets you can save, rename, delete, export and import.
       </p>
     </>
   );

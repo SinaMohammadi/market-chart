@@ -479,7 +479,7 @@ describe('header overflow', () => {
 describe('session time zone setting', () => {
   it('offers exchange, chart and computer time zones and stores the choice', async () => {
     const ui = await mount({}, []);
-    await act(async () => ui.openSettings('language'));
+    await act(async () => ui.openSettings('scales'));
     await settle(2);
     const label = [...document.querySelectorAll('label')].find(
       (l) => l.textContent === 'Session time zone',
