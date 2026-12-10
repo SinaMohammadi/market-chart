@@ -1,5 +1,19 @@
 # @market-chart/react
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [caa894b]
+- Updated dependencies [caa894b]
+- Updated dependencies [caa894b]
+- Updated dependencies [caa894b]
+- Updated dependencies [cb743d1]
+- Updated dependencies [caa894b]
+- Updated dependencies [caa894b]
+  - @market-chart/core@0.8.0
+  - @market-chart/i18n@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes
